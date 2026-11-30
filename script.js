@@ -1,6 +1,6 @@
- // ========================================
-// LOCKED IN. V8
-// Daily Task + Construction (Natanggap/Hindi pa + Gas) + Vitamins
+// ========================================
+// LOCKED IN. V9
+// Daily Task + Construction (Natanggap/Hindi pa + Gas) + Vitamins + Utang
 // + Money Manager + Attendance + All Records + Settings
 // ========================================
 
@@ -96,6 +96,7 @@ const STORAGE_KEYS = [
     "lockedInTransactions",
     "lockedInBudgets",
     "lockedInAttendance",
+    "lockedInDebts",
     "lockedInSettings"
 ];
 
@@ -1213,9 +1214,25 @@ function renderWorkPending() {
 
     box.style.display = "";
 
-    box.textContent = pending.days === 0
+    let text = pending.days === 0
         ? "✅ Wala ka nang hinihintay na sahod"
-        : `⏳ Hinihintay pa: ${peso(pending.amount)} (${pending.days} ${pending.days === 1 ? "araw" : "araw"})`;
+        : `⏳ Hinihintay pa: ${peso(pending.amount)} (${pending.days} araw)`;
+
+    const deduct = typeof deductFromPayTotal === "function"
+        ? deductFromPayTotal()
+        : 0;
+
+    if (deduct > 0) {
+
+        text += `\n− Bali/utang na ibabawas: ${peso(deduct)}`;
+
+        if (pending.days > 0) {
+            text += `\n→ Matatanggap mo ≈ ${peso(Math.max(0, pending.amount - deduct))}`;
+        }
+
+    }
+
+    box.textContent = text;
 
 }
 
@@ -1541,11 +1558,11 @@ const vitaminsTracker = createChecklist({
 
 const EXPENSE_CATEGORIES = [
     "Pagkain", "Pamasahe", " gasoline", "Load", "Bills",
-    "Kalusugan", "Gamit", "Libangan", "piso wifi cost", "Iba pa"
+    "Kalusugan", "Gamit", "Libangan", "Utang", "Iba pa"
 ];
 
 const INCOME_CATEGORIES = [
-    "Sahod", "Allowance", "Negosyo", "Regalo", "Iba pa"
+    "Sahod", "Allowance", "Negosyo", "Regalo", "Utang", "Iba pa"
 ];
 
 const CATEGORY_ICONS = {
@@ -1558,12 +1575,12 @@ const CATEGORY_ICONS = {
     "Kalusugan": "💊",
     "Gamit": "🛒",
     "Libangan": "🎮",
-    "piso wifi cost": "🛜", 
     "Iba pa": "✦",
     "Sahod": "🛠",
     "Allowance": "💵",
     "Negosyo": "🏪",
-    "Regalo": "🎁"
+    "Regalo": "🎁",
+    "Utang": "🤝"
 };
 
 function genId() {
@@ -3889,6 +3906,735 @@ renderRecords();
 
 
 // ========================================
+// UTANG (ako ang may utang / may utang sa akin)
+// debts = [{ id, dir:"owe"|"lent", person, amount, date, note,
+//            deduct, payments:[{ id, date, amount }] }]
+// Ang pera sa wallet ay naka-link sa Transactions (source: "debt").
+// ========================================
+
+var debts = readJSON("lockedInDebts", []);
+
+if (!Array.isArray(debts)) debts = [];
+
+debts = debts
+    .filter(d =>
+        d &&
+        typeof d.id === "string" &&
+        (d.dir === "owe" || d.dir === "lent") &&
+        Number(d.amount) > 0 &&
+        isDateKey(d.date)
+    )
+    .map(d => ({
+        id: d.id,
+        dir: d.dir,
+        person: String(d.person || "").slice(0, 30),
+        amount: round2(d.amount),
+        date: d.date,
+        note: String(d.note || "").slice(0, 60),
+        deduct: d.dir === "owe" && d.deduct === true,
+        payments: Array.isArray(d.payments)
+            ? d.payments
+                .filter(x => x && typeof x.id === "string" &&
+                    Number(x.amount) > 0 && isDateKey(x.date))
+                .map(x => ({ id: x.id, date: x.date, amount: round2(x.amount) }))
+            : []
+    }));
+
+function saveDebts() {
+
+    localStorage.setItem("lockedInDebts", JSON.stringify(debts));
+
+}
+
+function debtPaid(d) {
+
+    return round2(d.payments.reduce((sum, x) => sum + x.amount, 0));
+
+}
+
+function debtLeft(d) {
+
+    return Math.max(0, round2(d.amount - debtPaid(d)));
+
+}
+
+function debtTotals() {
+
+    let owe = 0;
+    let lent = 0;
+
+    debts.forEach(d => {
+
+        if (d.dir === "owe") owe += debtLeft(d);
+        else lent += debtLeft(d);
+
+    });
+
+    return { owe: round2(owe), lent: round2(lent) };
+
+}
+
+// Kabuuang utang na ibabawas sa sahod (hindi pa nababayaran)
+function deductFromPayTotal() {
+
+    if (!Array.isArray(debts)) return 0;
+
+    return round2(debts
+        .filter(d => d.dir === "owe" && d.deduct)
+        .reduce((sum, d) => sum + debtLeft(d), 0));
+
+}
+
+function debtWalletOptions() {
+
+    const options = wallets.map(w => ({ value: w.id, label: w.name }));
+
+    options.push({ value: "none", label: "Huwag i-record sa wallet" });
+
+    return options;
+
+}
+
+// ---------- Link sa Transactions ----------
+
+function debtTxFind(debtId, payId) {
+
+    return transactions.findIndex(t =>
+        t.source === "debt" &&
+        t.debtId === debtId &&
+        (payId ? t.payId === payId : !t.payId)
+    );
+
+}
+
+function debtTxRemove(debtId, payId) {
+
+    const idx = debtTxFind(debtId, payId);
+
+    if (idx >= 0) {
+
+        transactions.splice(idx, 1);
+
+        saveTransactions();
+
+    }
+
+}
+
+function debtTxUpsert(debt, payId, amount, date, walletId, note) {
+
+    if (!walletById(walletId)) {
+
+        debtTxRemove(debt.id, payId);
+
+        return;
+    }
+
+    // Hiniram: pumasok ang pera. Pinautang: lumabas.
+    // Bayad ko: lumabas. Bayad sa akin: pumasok.
+    const incoming = payId
+        ? debt.dir === "lent"
+        : debt.dir === "owe";
+
+    const idx = debtTxFind(debt.id, payId);
+
+    const record = {
+        type: incoming ? "income" : "expense",
+        amount: round2(amount),
+        category: "Utang",
+        wallet: walletId,
+        date,
+        note,
+        source: "debt",
+        debtId: debt.id
+    };
+
+    if (payId) record.payId = payId;
+
+    if (idx >= 0) {
+
+        transactions[idx] = { ...transactions[idx], ...record };
+
+    } else {
+
+        transactions.push({ id: genId(), ...record });
+
+    }
+
+    saveTransactions();
+
+}
+
+function debtNote(debt, isPayment) {
+
+    const who = debt.person || "—";
+
+    if (debt.dir === "owe") {
+
+        return isPayment ? `Bayad kay ${who}` : `Utang kay ${who}` +
+            (debt.note ? " · " + debt.note : "");
+
+    }
+
+    return isPayment ? `Bayad ni ${who}` : `Pinautang kay ${who}` +
+        (debt.note ? " · " + debt.note : "");
+
+}
+
+function refreshAfterDebt() {
+
+    renderDebts();
+
+    renderMoney();
+
+    renderRecords();
+
+    renderWorkPending();
+
+}
+
+// ---------- Panel ----------
+
+function debtTemplate() {
+
+    return `
+        <section class="work-stats money-stats">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">MONEY</p>
+                    <h2>Utang</h2>
+                </div>
+            </div>
+
+            <div class="stats-card">
+                <div class="stats-top">
+                    <div>
+                        <small>UTANG KO PA</small>
+                        <h3 data-el="owe">₱0</h3>
+                        <p data-el="sub">May utang sa akin ₱0</p>
+                    </div>
+                    <div class="stats-icon">🤝</div>
+                </div>
+
+                <div class="pending-box" data-el="deductBox"></div>
+            </div>
+        </section>
+
+        <section class="stats-section">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">LISTAHAN</p>
+                    <h2>Mga Utang</h2>
+                </div>
+                <button type="button" class="chip-btn" data-el="addDebt">＋ Utang</button>
+            </div>
+
+            <div data-el="list"></div>
+
+            <p class="rec-note">
+                Pindutin ang "Bayad" kapag nagbayad ka na (o nagbayad sa iyo).
+                Pindutin ang isang bayad para burahin ito. Kung ibinawas sa
+                sahod ang bayad, piliin ang "Huwag i-record sa wallet".
+            </p>
+        </section>
+    `;
+
+}
+
+const debtPanel = makeEl("div", "panel");
+
+debtPanel.dataset.panel = "debts";
+
+debtPanel.innerHTML = debtTemplate();
+
+panelsHost.appendChild(debtPanel);
+
+const dEl = name => debtPanel.querySelector(`[data-el="${name}"]`);
+
+function renderDebts() {
+
+    const totals = debtTotals();
+
+    dEl("owe").textContent = money(totals.owe);
+
+    dEl("sub").textContent = `May utang sa akin ${money(totals.lent)}`;
+
+    const deduct = deductFromPayTotal();
+
+    const box = dEl("deductBox");
+
+    if (deduct > 0) {
+
+        box.style.display = "";
+
+        box.textContent = `Ibabawas sa sahod: ${money(deduct)}`;
+
+    } else {
+
+        box.style.display = "none";
+
+    }
+
+    const list = dEl("list");
+
+    list.innerHTML = "";
+
+    if (debts.length === 0) {
+
+        const empty = makeEl("div", "empty-state");
+
+        empty.appendChild(makeEl("span", "", "🤝"));
+        empty.appendChild(makeEl("p", "", "Wala pang utang"));
+        empty.appendChild(makeEl(
+            "small",
+            "",
+            "Pindutin ang ＋ Utang para magdagdag."
+        ));
+
+        list.appendChild(empty);
+
+        return;
+    }
+
+    const sorted = debts.slice().sort((a, b) => {
+
+        const aDone = debtLeft(a) === 0 ? 1 : 0;
+        const bDone = debtLeft(b) === 0 ? 1 : 0;
+
+        if (aDone !== bDone) return aDone - bDone;
+
+        return a.date < b.date ? 1 : -1;
+
+    });
+
+    sorted.forEach(d => {
+
+        const left = debtLeft(d);
+
+        const paid = debtPaid(d);
+
+        const card = makeEl(
+            "div",
+            "stats-card debt-card " + d.dir + (left === 0 ? " done" : "")
+        );
+
+        const top = makeEl("div", "debt-top");
+
+        const info = makeEl("div");
+
+        const person = makeEl("div", "debt-person", d.person || "—");
+
+        if (d.deduct && left > 0) {
+
+            person.appendChild(makeEl("span", "debt-tag", "bawas sa sahod"));
+
+        }
+
+        info.appendChild(person);
+
+        info.appendChild(makeEl(
+            "div",
+            "debt-sub",
+            (d.dir === "owe" ? "Utang ko" : "Utang sa akin") +
+                " · " + parseDate(d.date).toLocaleDateString(
+                    "en-US",
+                    { month: "short", day: "numeric" }
+                ) +
+                (d.note ? " · " + d.note : "")
+        ));
+
+        top.appendChild(info);
+
+        top.appendChild(makeEl(
+            "div",
+            "debt-left " + d.dir,
+            left === 0 ? "✅ Bayad na" : money(left)
+        ));
+
+        card.appendChild(top);
+
+        const track = makeEl("div", "cat-track");
+
+        const fill = makeEl("div", "cat-fill");
+
+        fill.style.width = Math.min(100, Math.round((paid / d.amount) * 100)) + "%";
+
+        track.appendChild(fill);
+
+        card.appendChild(track);
+
+        card.appendChild(makeEl(
+            "div",
+            "debt-sub",
+            `Nabayaran ${money(paid)} ng ${money(d.amount)}`
+        ));
+
+        d.payments
+            .slice()
+            .sort((a, b) => a.date < b.date ? 1 : -1)
+            .forEach(x => {
+
+                const row = makeEl("div", "debt-pay");
+
+                row.appendChild(makeEl(
+                    "span",
+                    "",
+                    "Bayad · " + parseDate(x.date).toLocaleDateString(
+                        "en-US",
+                        { month: "short", day: "numeric" }
+                    )
+                ));
+
+                row.appendChild(makeEl("span", "", money(x.amount)));
+
+                row.addEventListener("click", () => {
+
+                    if (!confirm(`Burahin ang bayad na ${money(x.amount)}?`)) return;
+
+                    d.payments = d.payments.filter(y => y.id !== x.id);
+
+                    debtTxRemove(d.id, x.id);
+
+                    saveDebts();
+
+                    refreshAfterDebt();
+
+                    showToast("Na-burahin ang bayad");
+
+                });
+
+                card.appendChild(row);
+
+            });
+
+        const actions = makeEl("div", "debt-actions");
+
+        if (left > 0) {
+
+            const payBtn = makeEl(
+                "button",
+                "chip-btn",
+                d.dir === "owe" ? "💸 Bayad" : "💰 Natanggap"
+            );
+
+            payBtn.type = "button";
+
+            payBtn.addEventListener("click", () => openDebtPaySheet(d));
+
+            actions.appendChild(payBtn);
+
+        }
+
+        const editBtn = makeEl("button", "chip-btn", "✏️ Edit");
+
+        editBtn.type = "button";
+
+        editBtn.addEventListener("click", () => openDebtSheet(d));
+
+        actions.appendChild(editBtn);
+
+        card.appendChild(actions);
+
+        list.appendChild(card);
+
+    });
+
+}
+
+// ---------- Sheets ----------
+
+function openDebtSheet(existing) {
+
+    const d = existing || null;
+
+    const principalIdx = d ? debtTxFind(d.id, null) : -1;
+
+    const walletValue = d
+        ? (principalIdx >= 0 ? transactions[principalIdx].wallet : "none")
+        : (wallets[0] ? wallets[0].id : "none");
+
+    openSheet({
+        title: d ? "Edit Utang" : "Bagong Utang",
+        submitLabel: "Save",
+        fields: [
+            {
+                key: "dir",
+                label: "Uri",
+                type: "select",
+                options: [
+                    { value: "owe", label: "Ako ang may utang (hiniram ko)" },
+                    { value: "lent", label: "May utang sa akin (pinautang ko)" }
+                ],
+                value: d ? d.dir : "owe"
+            },
+            {
+                key: "person",
+                label: "Kanino / kanino galing",
+                type: "text",
+                value: d ? d.person : "",
+                placeholder: "Hal. Foreman, kapitbahay",
+                maxLength: 30
+            },
+            {
+                key: "amount",
+                label: "Halaga (₱)",
+                type: "number",
+                value: d ? d.amount : "",
+                placeholder: "0"
+            },
+            {
+                key: "date",
+                label: "Petsa",
+                type: "date",
+                value: d ? d.date : today
+            },
+            {
+                key: "note",
+                label: "Para saan (optional)",
+                type: "text",
+                value: d ? d.note : "",
+                placeholder: "Hal. Pang-gas",
+                maxLength: 60
+            },
+            {
+                key: "wallet",
+                label: "Wallet (saan pumasok/lumabas ang pera)",
+                type: "select",
+                options: debtWalletOptions(),
+                value: walletValue
+            },
+            {
+                key: "deduct",
+                label: "Ibabawas sa sahod? (para sa bali sa foreman)",
+                type: "select",
+                options: [
+                    { value: "no", label: "Hindi" },
+                    { value: "yes", label: "Oo, ibabawas sa sahod" }
+                ],
+                value: d && d.deduct ? "yes" : "no"
+            }
+        ],
+        note: "Hiniram: papasok ang pera sa wallet. Pinautang: lalabas. " +
+            "Kung nailagay mo na ang pera sa Transactions, piliin ang " +
+            "\"Huwag i-record sa wallet\" para hindi madoble.",
+        onSubmit(values) {
+
+            const person = values.person.trim();
+
+            const amount = round2(values.amount);
+
+            if (!person) {
+
+                showToast("Ilagay kung kanino");
+
+                return false;
+            }
+
+            if (!(amount > 0)) {
+
+                showToast("Ilagay ang halaga");
+
+                return false;
+            }
+
+            if (!isDateKey(values.date)) {
+
+                showToast("Ilagay ang petsa");
+
+                return false;
+            }
+
+            if (d && amount < debtPaid(d)) {
+
+                showToast("Mas mababa sa nabayaran na");
+
+                return false;
+            }
+
+            const debt = d || {
+                id: genId(),
+                payments: []
+            };
+
+            debt.dir = values.dir === "lent" ? "lent" : "owe";
+
+            debt.person = person;
+
+            debt.amount = amount;
+
+            debt.date = values.date;
+
+            debt.note = values.note.trim();
+
+            debt.deduct = debt.dir === "owe" && values.deduct === "yes";
+
+            if (!d) debts.push(debt);
+
+            saveDebts();
+
+            // Kapag nagpalit ng uri, linisin ang mga naka-link na payments tx
+            // (iba na ang direksyon) at itala ulit.
+            if (d) {
+
+                debt.payments.forEach(x => {
+
+                    const i = debtTxFind(debt.id, x.id);
+
+                    if (i >= 0) {
+
+                        const w = transactions[i].wallet;
+
+                        debtTxUpsert(
+                            debt, x.id, x.amount, x.date, w,
+                            debtNote(debt, true)
+                        );
+
+                    }
+
+                });
+
+            }
+
+            if (values.wallet === "none") {
+
+                debtTxRemove(debt.id, null);
+
+            } else {
+
+                debtTxUpsert(
+                    debt, null, amount, debt.date, values.wallet,
+                    debtNote(debt, false)
+                );
+
+            }
+
+            refreshAfterDebt();
+
+            showToast("Na-save ang utang ✓");
+
+        },
+        onDelete: d
+            ? () => {
+
+                if (!confirm(
+                    `Burahin ang utang kay ${d.person}? Mabubura rin ang ` +
+                    "mga transaction na naka-link dito."
+                )) {
+                    return false;
+                }
+
+                transactions = transactions.filter(
+                    t => !(t.source === "debt" && t.debtId === d.id)
+                );
+
+                saveTransactions();
+
+                debts = debts.filter(x => x.id !== d.id);
+
+                saveDebts();
+
+                refreshAfterDebt();
+
+                showToast("Na-burahin ang utang");
+
+            }
+            : null
+    });
+
+}
+
+function openDebtPaySheet(d) {
+
+    const left = debtLeft(d);
+
+    openSheet({
+        title: d.dir === "owe"
+            ? "Bayad kay " + d.person
+            : "Natanggap kay " + d.person,
+        submitLabel: "Save",
+        fields: [
+            {
+                key: "amount",
+                label: "Halaga (₱)",
+                type: "number",
+                value: left,
+                placeholder: "0"
+            },
+            {
+                key: "date",
+                label: "Petsa",
+                type: "date",
+                value: today
+            },
+            {
+                key: "wallet",
+                label: "Wallet",
+                type: "select",
+                options: debtWalletOptions(),
+                value: d.deduct
+                    ? "none"
+                    : (wallets[0] ? wallets[0].id : "none")
+            }
+        ],
+        note: `Natitira ${money(left)}. Kung ibinawas sa sahod ang bayad, ` +
+            "piliin ang \"Huwag i-record sa wallet\".",
+        onSubmit(values) {
+
+            const amount = round2(values.amount);
+
+            if (!(amount > 0)) {
+
+                showToast("Ilagay ang halaga");
+
+                return false;
+            }
+
+            if (amount > left) {
+
+                showToast("Sobra sa natitira (" + money(left) + ")");
+
+                return false;
+            }
+
+            if (!isDateKey(values.date)) {
+
+                showToast("Ilagay ang petsa");
+
+                return false;
+            }
+
+            const pay = { id: genId(), date: values.date, amount };
+
+            d.payments.push(pay);
+
+            saveDebts();
+
+            if (values.wallet !== "none") {
+
+                debtTxUpsert(
+                    d, pay.id, amount, pay.date, values.wallet,
+                    debtNote(d, true)
+                );
+
+            }
+
+            refreshAfterDebt();
+
+            showToast("Na-save ang bayad ✓");
+
+        }
+    });
+
+}
+
+dEl("addDebt").addEventListener("click", () => openDebtSheet(null));
+
+renderDebts();
+
+renderWorkPending();
+
+
+// ========================================
 // MY ATTENDANCE (work in Jerusalem)
 // Percent ng category = dumalo / naka-schedule.
 // Total = average ng mga percent ng category.
@@ -4761,6 +5507,19 @@ const SECTIONS = [
         summary: () => money(totalBalance())
     },
     {
+        id: "debts",
+        title: "Utang",
+        icon: "🤝",
+        group: "MONEY",
+        summary: () => {
+
+            const t = debtTotals();
+
+            return t.owe > 0 ? "−" + money(t.owe) : "—";
+
+        }
+    },
+    {
         id: "attendance",
         title: "My Attendance",
         icon: "📋",
@@ -5016,6 +5775,8 @@ function showSection(name) {
 
     if (section.id === "attendance") renderAttendance();
 
+    if (section.id === "debts") renderDebts();
+
     if (section.id === "transactions" || section.id === "balance") {
         renderMoney();
     }
@@ -5120,6 +5881,45 @@ settingsStyle.textContent = `
         border: 2px solid #ffb84d;
     }
     .paid-row { margin-top: 10px; }
+    .pending-box { white-space: pre-line; }
+    .debt-card { margin-bottom: 12px; }
+    .debt-card.done { opacity: .55; }
+    .debt-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 10px;
+    }
+    .debt-person { font-weight: 700; font-size: 1.02rem; }
+    .debt-sub { opacity: .7; font-size: .8rem; margin-top: 3px; }
+    .debt-left { font-weight: 800; font-size: 1.15rem; white-space: nowrap; }
+    .debt-left.owe { color: var(--red); }
+    .debt-left.lent { color: var(--green); }
+    .debt-card .cat-track { margin-top: 12px; }
+    .debt-card.owe .cat-fill { background: var(--green); }
+    .debt-card.lent .cat-fill { background: var(--green); }
+    .debt-tag {
+        display: inline-block;
+        font-size: .68rem;
+        padding: 2px 8px;
+        border-radius: 999px;
+        margin-left: 6px;
+        background: rgba(255,184,77,.16);
+        color: #ffb84d;
+        vertical-align: middle;
+    }
+    .debt-pay {
+        display: flex;
+        justify-content: space-between;
+        font-size: .8rem;
+        opacity: .85;
+        padding: 8px 0 2px;
+        margin-top: 8px;
+        border-top: 1px solid rgba(255,255,255,.07);
+        cursor: pointer;
+    }
+    .debt-actions { display: flex; gap: 8px; margin-top: 12px; }
+    .debt-actions .chip-btn { flex: 1; text-align: center; }
     .att-card { margin-bottom: 12px; }
     .att-card .cat-fill { background: var(--green); }
     .att-dates {
@@ -5302,6 +6102,8 @@ function renderEverything() {
     renderMoney();
 
     renderAttendance();
+
+    renderDebts();
 
     renderRecords();
 
@@ -5591,7 +6393,7 @@ exportButton.addEventListener("click", () => {
 
     const backup = {
         app: "locked-in",
-        version: 8,
+        version: 9,
         exportedAt: new Date().toISOString(),
         data
     };
@@ -5792,7 +6594,7 @@ dangerSection.appendChild(makeEl(
     "Reset history: buburahin ang nakaraang araw ng habits at vitamins " +
     "(mananatili ang listahan). Reset work log: buburahin ang lahat ng " +
     "construction records (mananatili ang income sa Transactions). " +
-    "Reset money: buburahin ang transactions, wallets, at budgets. " +
+    "Reset money: buburahin ang transactions, wallets, budgets, at utang. " +
     "Reset attendance: buburahin ang categories at attendance. " +
     "Reset lahat: buburahin ang lahat maliban sa settings. " +
     "Mag-Export muna bilang backup!"
@@ -5840,11 +6642,11 @@ resetWorkButton.addEventListener("click", () => {
 
 resetMoneyButton.addEventListener("click", () => {
 
-    if (!confirm("Burahin ang LAHAT ng transactions, wallets, at budgets? Hindi na ito mababawi.")) {
+    if (!confirm("Burahin ang LAHAT ng transactions, wallets, budgets, at utang? Hindi na ito mababawi.")) {
         return;
     }
 
-    ["lockedInWallets", "lockedInTransactions", "lockedInBudgets"]
+    ["lockedInWallets", "lockedInTransactions", "lockedInBudgets", "lockedInDebts"]
         .forEach(key => localStorage.removeItem(key));
 
     location.reload();
@@ -5884,7 +6686,7 @@ resetAllButton.addEventListener("click", () => {
 panel.appendChild(makeEl(
     "p",
     "li-note",
-    "LOCKED IN. v8 — Discipline today. Freedom tomorrow."
+    "LOCKED IN. v9 — Discipline today. Freedom tomorrow."
 ));
 
 function openSettings() {
