@@ -2081,7 +2081,8 @@ const CATEGORY_ICONS = {
     "Allowance": "💵",
     "Negosyo": "🏪",
     "Regalo": "🎁",
-    "Utang": "🤝"
+    "Utang": "🤝",
+    "Transfer fee": "⇄"
 };
 
 function genId() {
@@ -2256,7 +2257,7 @@ function walletBalance(id, skipId) {
 
     transactions.forEach(t => {
 
-        if (skipId && t.id === skipId) return;
+        if (skipId && (t.id === skipId || t.feeOf === skipId)) return;
 
         if (t.type === "income" && t.wallet === id) {
 
@@ -3507,6 +3508,13 @@ function buildTxRow(t) {
         ? `${walletName(t.wallet)} → ${walletName(t.toWallet)}`
         : walletName(t.wallet);
 
+    if (t.type === "transfer") {
+
+        const feeTx = transactions.find(x => x.feeOf === t.id);
+
+        if (feeTx) sub += " · fee " + money(feeTx.amount);
+    }
+
     if (t.note) sub += " · " + t.note;
 
     main.appendChild(makeEl("span", "row-site", sub));
@@ -3525,6 +3533,14 @@ function buildTxRow(t) {
     row.addEventListener("click", () => {
 
         if (t.type === "transfer") openTransferSheet(t);
+
+        else if (t.feeOf) {
+
+            const parent = transactions.find(x => x.id === t.feeOf);
+
+            if (parent) openTransferSheet(parent);
+
+        }
 
         else loadTxIntoForm(t);
 
@@ -3824,6 +3840,8 @@ function openTransferSheet(existing) {
 
     const t = existing || null;
 
+    const oldFee = t ? transactions.find(x => x.feeOf === t.id) : null;
+
     const options = wallets.map(w => ({ value: w.id, label: w.name }));
 
     openSheet({
@@ -3852,6 +3870,13 @@ function openTransferSheet(existing) {
                 placeholder: "0"
             },
             {
+                key: "fee",
+                label: "Fee (₱) - kung may singil (optional)",
+                type: "number",
+                value: oldFee ? oldFee.amount : "",
+                placeholder: "0"
+            },
+            {
                 key: "date",
                 label: "Petsa",
                 type: "date",
@@ -3877,6 +3902,15 @@ function openTransferSheet(existing) {
                 return false;
             }
 
+            const fee = round2(Number(values.fee) || 0);
+
+            if (fee < 0) {
+
+                showToast("Mali ang fee");
+
+                return false;
+            }
+
             if (values.from === values.to) {
 
                 showToast("Magkaibang wallet ang piliin");
@@ -3891,7 +3925,7 @@ function openTransferSheet(existing) {
                 return false;
             }
 
-            if (!hasEnoughBalance(values.from, amount, t ? t.id : null)) {
+            if (!hasEnoughBalance(values.from, round2(amount + fee), t ? t.id : null)) {
 
                 return false;
             }
@@ -3915,13 +3949,30 @@ function openTransferSheet(existing) {
 
             else transactions.push(record);
 
+            // ang fee ay hiwalay na gastos na naka-link sa transfer
+            transactions = transactions.filter(x => x.feeOf !== record.id);
+
+            if (fee > 0) {
+
+                transactions.push({
+                    id: genId(),
+                    type: "expense",
+                    amount: fee,
+                    category: "Transfer fee",
+                    wallet: values.from,
+                    date: values.date,
+                    note: "Fee: " + walletName(values.from) + " → " + walletName(values.to),
+                    feeOf: record.id
+                });
+            }
+
             saveTransactions();
 
             renderMoney();
 
             renderRecords();
 
-            showToast("Na-transfer ✓");
+            showToast(fee > 0 ? "Na-transfer ✓ (may fee)" : "Na-transfer ✓");
 
         },
         onDelete: t
@@ -3929,7 +3980,7 @@ function openTransferSheet(existing) {
 
                 if (!confirm("Burahin ang transfer na ito?")) return false;
 
-                transactions = transactions.filter(x => x.id !== t.id);
+                transactions = transactions.filter(x => x.id !== t.id && x.feeOf !== t.id);
 
                 saveTransactions();
 
