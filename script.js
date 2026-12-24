@@ -2059,7 +2059,7 @@ const vitaminsTracker = createChecklist({
 
 const EXPENSE_CATEGORIES = [
     "Pagkain", "Pamasahe", " gasoline", "Load", "Bills",
-    "Kalusugan", "Gamit", "Libangan", "Utang", "Iba pa"
+    "Kalusugan", "Gamit", "Libangan", "Utang", "piso Wi-Fi", "Iba pa"
 ];
 
 const INCOME_CATEGORIES = [
@@ -2076,13 +2076,13 @@ const CATEGORY_ICONS = {
     "Kalusugan": "💊",
     "Gamit": "🛒",
     "Libangan": "🎮",
+    "piso Wi-Fi": "📡",
     "Iba pa": "✦",
     "Sahod": "🛠",
     "Allowance": "💵",
     "Negosyo": "🏪",
     "Regalo": "🎁",
-    "Utang": "🤝",
-    "Transfer fee": "⇄"
+    "Utang": "🤝", 
 };
 
 function genId() {
@@ -2257,7 +2257,7 @@ function walletBalance(id, skipId) {
 
     transactions.forEach(t => {
 
-        if (skipId && (t.id === skipId || t.feeOf === skipId)) return;
+        if (skipId && t.id === skipId) return;
 
         if (t.type === "income" && t.wallet === id) {
 
@@ -3508,13 +3508,6 @@ function buildTxRow(t) {
         ? `${walletName(t.wallet)} → ${walletName(t.toWallet)}`
         : walletName(t.wallet);
 
-    if (t.type === "transfer") {
-
-        const feeTx = transactions.find(x => x.feeOf === t.id);
-
-        if (feeTx) sub += " · fee " + money(feeTx.amount);
-    }
-
     if (t.note) sub += " · " + t.note;
 
     main.appendChild(makeEl("span", "row-site", sub));
@@ -3533,14 +3526,6 @@ function buildTxRow(t) {
     row.addEventListener("click", () => {
 
         if (t.type === "transfer") openTransferSheet(t);
-
-        else if (t.feeOf) {
-
-            const parent = transactions.find(x => x.id === t.feeOf);
-
-            if (parent) openTransferSheet(parent);
-
-        }
 
         else loadTxIntoForm(t);
 
@@ -3840,8 +3825,6 @@ function openTransferSheet(existing) {
 
     const t = existing || null;
 
-    const oldFee = t ? transactions.find(x => x.feeOf === t.id) : null;
-
     const options = wallets.map(w => ({ value: w.id, label: w.name }));
 
     openSheet({
@@ -3870,13 +3853,6 @@ function openTransferSheet(existing) {
                 placeholder: "0"
             },
             {
-                key: "fee",
-                label: "Fee (₱) - kung may singil (optional)",
-                type: "number",
-                value: oldFee ? oldFee.amount : "",
-                placeholder: "0"
-            },
-            {
                 key: "date",
                 label: "Petsa",
                 type: "date",
@@ -3902,15 +3878,6 @@ function openTransferSheet(existing) {
                 return false;
             }
 
-            const fee = round2(Number(values.fee) || 0);
-
-            if (fee < 0) {
-
-                showToast("Mali ang fee");
-
-                return false;
-            }
-
             if (values.from === values.to) {
 
                 showToast("Magkaibang wallet ang piliin");
@@ -3925,7 +3892,7 @@ function openTransferSheet(existing) {
                 return false;
             }
 
-            if (!hasEnoughBalance(values.from, round2(amount + fee), t ? t.id : null)) {
+            if (!hasEnoughBalance(values.from, amount, t ? t.id : null)) {
 
                 return false;
             }
@@ -3949,30 +3916,13 @@ function openTransferSheet(existing) {
 
             else transactions.push(record);
 
-            // ang fee ay hiwalay na gastos na naka-link sa transfer
-            transactions = transactions.filter(x => x.feeOf !== record.id);
-
-            if (fee > 0) {
-
-                transactions.push({
-                    id: genId(),
-                    type: "expense",
-                    amount: fee,
-                    category: "Transfer fee",
-                    wallet: values.from,
-                    date: values.date,
-                    note: "Fee: " + walletName(values.from) + " → " + walletName(values.to),
-                    feeOf: record.id
-                });
-            }
-
             saveTransactions();
 
             renderMoney();
 
             renderRecords();
 
-            showToast(fee > 0 ? "Na-transfer ✓ (may fee)" : "Na-transfer ✓");
+            showToast("Na-transfer ✓");
 
         },
         onDelete: t
@@ -3980,7 +3930,7 @@ function openTransferSheet(existing) {
 
                 if (!confirm("Burahin ang transfer na ito?")) return false;
 
-                transactions = transactions.filter(x => x.id !== t.id && x.feeOf !== t.id);
+                transactions = transactions.filter(x => x.id !== t.id);
 
                 saveTransactions();
 
@@ -5555,7 +5505,10 @@ const calPanel = fitPanel("calories", `
                 <p class="eyebrow">MGA KINAIN</p>
                 <h2>Listahan</h2>
             </div>
-            <button type="button" class="chip-btn" data-el="addFood">＋ Pagkain</button>
+            <div style="display:flex;gap:8px">
+                <button type="button" class="chip-btn" data-el="scanFood" style="background:var(--red);color:#fff;border-color:var(--red)">📷 Scan</button>
+                <button type="button" class="chip-btn" data-el="addFood">＋ Pagkain</button>
+            </div>
         </div>
 
         <div class="stats-card" data-el="list"></div>
@@ -5939,6 +5892,645 @@ cEl("next").addEventListener("click", () => {
 cEl("goal").addEventListener("click", openFitGoalSheet);
 
 cEl("addFood").addEventListener("click", openCustomFoodSheet);
+
+// ========== AI FOOD SCAN (v2.0) ==========
+// Ang Gemini key ay nasa phone mo LANG (localStorage). Hindi kasama sa backup, hindi sa GitHub.
+
+const GEMINI_KEY_STORE = "lockedInGeminiKey";
+const GEMINI_MODEL_STORE = "lockedInGeminiModel";
+const GEMINI_MODEL_PICK = "lockedInGeminiModelAuto";
+const GEMINI_DEFAULT_MODEL = "gemini-3.5-flash";
+const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/";
+
+function lsGet(k) {
+    try { return localStorage.getItem(k) || ""; } catch (e) { return ""; }
+}
+
+function lsSet(k, v) {
+    try {
+        if (v) localStorage.setItem(k, v); else localStorage.removeItem(k);
+    } catch (e) { /* private mode */ }
+}
+
+const getGeminiKey = () => lsGet(GEMINI_KEY_STORE).trim();
+
+function scanStyles() {
+
+    if (document.getElementById("liScanStyle")) return;
+
+    const st = document.createElement("style");
+
+    st.id = "liScanStyle";
+
+    st.textContent = `
+.scan-btn{background:var(--red);color:#fff;border-color:var(--red)}
+.scan-preview{width:100%;max-height:240px;object-fit:cover;border-radius:14px;border:1px solid var(--border);display:block;margin-bottom:12px}
+.scan-status{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--card-light);color:var(--muted);font-size:14px;margin-bottom:12px}
+.scan-spin{width:18px;height:18px;border:3px solid var(--border);border-top-color:var(--red);border-radius:50%;animation:scanspin .8s linear infinite;flex:none}
+@keyframes scanspin{to{transform:rotate(360deg)}}
+.scan-break{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:var(--card-light);border:1px solid var(--border);font-size:13px;color:var(--muted);line-height:1.5}
+.scan-break b{color:var(--white)}
+.scan-err{color:var(--red);font-size:14px;margin:0 0 12px;line-height:1.5}
+.scan-row2{display:flex;gap:10px}.scan-row2>*{flex:1;min-width:0}
+`;
+
+    document.head.appendChild(st);
+
+}
+
+// --- pumili ng model automatically (nagbabago kasi ang pangalan ng models) ---
+async function geminiListModels(key) {
+
+    const res = await fetch(GEMINI_BASE + "models?pageSize=200", {
+        headers: { "x-goog-api-key": key }
+    });
+
+    if (!res.ok) throw await geminiError(res);
+
+    const data = await res.json();
+
+    return (data.models || [])
+        .filter(m => (m.supportedGenerationMethods || []).includes("generateContent"))
+        .map(m => String(m.name || "").replace(/^models\//, ""));
+
+}
+
+function pickBestModel(names) {
+
+    const cands = names
+        .filter(n => /^gemini-[\d.]+-flash/.test(n))
+        .filter(n => !/image|live|tts|audio|native|embed|robotics|computer|thinking|vision-exp/.test(n));
+
+    if (!cands.length) return "";
+
+    const score = n => {
+
+        const v = parseFloat((n.match(/^gemini-([\d.]+)-flash/) || [])[1]) || 0;
+        const lite = /lite/.test(n) ? 1 : 0;
+        const unstable = /preview|exp/.test(n) ? 1 : 0;
+
+        return v * 100 - lite * 30 - unstable * 5;
+
+    };
+
+    return cands.sort((a, b) => score(b) - score(a))[0];
+
+}
+
+async function geminiModel(key, forceRepick) {
+
+    const manual = lsGet(GEMINI_MODEL_STORE).trim();
+
+    if (manual) return manual;
+
+    if (!forceRepick) {
+
+        const cached = lsGet(GEMINI_MODEL_PICK);
+
+        if (cached) return cached;
+
+    }
+
+    try {
+
+        const best = pickBestModel(await geminiListModels(key));
+
+        if (best) {
+
+            lsSet(GEMINI_MODEL_PICK, best);
+
+            return best;
+
+        }
+
+    } catch (e) {
+
+        if (e && e.fatal) throw e;
+
+    }
+
+    return GEMINI_DEFAULT_MODEL;
+
+}
+
+async function geminiError(res) {
+
+    let msg = "";
+
+    try {
+        const j = await res.json();
+        msg = (j.error && j.error.message) || "";
+    } catch (e) { /* ignore */ }
+
+    const err = new Error(msg || ("Error " + res.status));
+
+    err.status = res.status;
+
+    if (res.status === 400 && /api key/i.test(msg)) err.fatal = "badkey";
+    if (res.status === 401 || res.status === 403) err.fatal = "badkey";
+    if (res.status === 429) err.fatal = "limit";
+
+    return err;
+
+}
+
+function friendlyScanError(e) {
+
+    if (e && e.fatal === "badkey") {
+        return "Mali o hindi gumagana ang API key. Tingnan sa Settings → AI Food Scan.";
+    }
+
+    if (e && e.fatal === "limit") {
+        return "Naabot na ang libreng limit ng Gemini (bawat minuto o araw). Maghintay saglit, o subukan ulit bukas.";
+    }
+
+    if (e && e.status === 404) {
+        return "Hindi nahanap ang AI model. Subukan ulit — o ilagay ang model name sa Settings → AI Food Scan.";
+    }
+
+    if (e && e.name === "TypeError") {
+        return "Walang internet o hindi maabot ang Google. I-check ang connection.";
+    }
+
+    if (e && e.code === "parse") {
+        return "Hindi maintindihan ng app ang sagot ng AI. Subukan ulit o gumamit ng mas malinaw na picture.";
+    }
+
+    if (e && e.code === "blocked") {
+        return "Hindi nakilala ang pagkain sa picture. Subukan ulit.";
+    }
+
+    return "Hindi gumana ang scan: " + ((e && e.message) || "unknown error").slice(0, 160);
+
+}
+
+// --- liitan ang picture para mabilis at hindi maubos ang data ---
+function shrinkPhoto(file, maxSide) {
+
+    return new Promise((resolve, reject) => {
+
+        const url = URL.createObjectURL(file);
+
+        const img = new Image();
+
+        img.onload = () => {
+
+            const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+
+            const canvas = document.createElement("canvas");
+
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+
+            const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
+
+            URL.revokeObjectURL(url);
+
+            resolve({ dataUrl, base64: dataUrl.split(",")[1] });
+
+        };
+
+        img.onerror = () => {
+            URL.revokeObjectURL(url);
+            reject(new Error("Hindi mabasa ang picture na ito."));
+        };
+
+        img.src = url;
+
+    });
+
+}
+
+const SCAN_PROMPT =
+    "You are a nutrition estimator for a fitness app used in the Philippines. " +
+    "Look at the photo of food and estimate the TOTAL calories (kcal) and protein (grams) " +
+    "for everything visible on the plate/serving as shown. Recognize Filipino dishes " +
+    "(adobo, sinigang, tinola, kanin/rice, longganisa, tapsilog, etc.). " +
+    "Reply ONLY as JSON: {\"is_food\":true|false,\"name\":\"short name in Filipino or English, max 30 chars\"," +
+    "\"kcal\":number,\"protein\":number,\"confidence\":\"low\"|\"medium\"|\"high\"," +
+    "\"items\":[{\"name\":string,\"portion\":string,\"kcal\":number,\"protein\":number}]," +
+    "\"note\":\"one short sentence in Taglish about assumptions\"}. " +
+    "If the photo has no food, set is_food=false and zeros.";
+
+async function geminiRequest(key, model, base64) {
+
+    const res = await fetch(GEMINI_BASE + "models/" + encodeURIComponent(model) + ":generateContent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({
+            contents: [{
+                parts: [
+                    { inline_data: { mime_type: "image/jpeg", data: base64 } },
+                    { text: SCAN_PROMPT }
+                ]
+            }],
+            generationConfig: { responseMimeType: "application/json", temperature: 0.2 }
+        })
+    });
+
+    if (!res.ok) throw await geminiError(res);
+
+    return res.json();
+
+}
+
+function parseScanResult(data) {
+
+    const cand = data && data.candidates && data.candidates[0];
+
+    const text = cand && cand.content && cand.content.parts
+        ? cand.content.parts.map(p => p.text || "").join("")
+        : "";
+
+    if (!text) {
+        const e = new Error("blocked");
+        e.code = "blocked";
+        throw e;
+    }
+
+    let obj = null;
+
+    try {
+        obj = JSON.parse(text);
+    } catch (e) {
+        const m = text.match(/\{[\s\S]*\}/);
+        try { obj = m ? JSON.parse(m[0]) : null; } catch (e2) { obj = null; }
+    }
+
+    if (!obj || typeof obj !== "object") {
+        const e = new Error("parse");
+        e.code = "parse";
+        throw e;
+    }
+
+    return obj;
+
+}
+
+async function runFoodScan(base64) {
+
+    const key = getGeminiKey();
+
+    let model = await geminiModel(key, false);
+
+    let data;
+
+    try {
+
+        data = await geminiRequest(key, model, base64);
+
+    } catch (e) {
+
+        if (e.status === 404 && !lsGet(GEMINI_MODEL_STORE).trim()) {
+
+            lsSet(GEMINI_MODEL_PICK, "");
+
+            model = await geminiModel(key, true);
+
+            data = await geminiRequest(key, model, base64);
+
+        } else {
+            throw e;
+        }
+
+    }
+
+    return parseScanResult(data);
+
+}
+
+// --- sheet para ilagay ang API key ---
+function openGeminiKeySheet(afterSave) {
+
+    openSheet({
+        title: "AI Food Scan — Setup",
+        submitLabel: "I-save ang key",
+        fields: [{
+            key: "key",
+            label: "Gemini API key",
+            type: "text",
+            placeholder: "AIza...",
+            value: getGeminiKey()
+        }],
+        note: "LIBRE, walang card. 1) Buksan ang aistudio.google.com 2) Mag-login ng Google 3) 'Get API key' → Create 4) I-paste dito. " +
+            "Sa phone mo lang ito naka-save; hindi kasama sa backup o GitHub. " +
+            "Tandaan: sa libreng tier, puwedeng gamitin ng Google ang mga picture para i-improve ang products nila — huwag mag-scan ng private na bagay.",
+        onSubmit(values) {
+
+            const k = String(values.key || "").trim();
+
+            if (k.length < 20 || /\s/.test(k)) {
+
+                showToast("Mukhang mali ang key");
+
+                return false;
+            }
+
+            lsSet(GEMINI_KEY_STORE, k);
+
+            lsSet(GEMINI_MODEL_PICK, "");
+
+            showToast("Na-save ang key ✓");
+
+            if (afterSave) setTimeout(afterSave, 50);
+
+        }
+    });
+
+}
+
+function openScanSheet() {
+
+    if (!getGeminiKey()) {
+
+        openGeminiKeySheet(openScanSheet);
+
+        return;
+    }
+
+    scanStyles();
+
+    closeSheet();
+
+    const back = makeEl("div", "li-backdrop open");
+    const box = makeEl("div", "li-panel");
+
+    back.appendChild(box);
+
+    const head = makeEl("div", "li-head");
+
+    head.appendChild(makeEl("h2", "", "📷 Scan ng Pagkain"));
+
+    const x = makeEl("button", "li-close", "✕");
+
+    x.type = "button";
+
+    x.addEventListener("click", closeSheet);
+
+    head.appendChild(x);
+
+    box.appendChild(head);
+
+    const body = makeEl("div", "sheet-form");
+
+    box.appendChild(body);
+
+    back.addEventListener("click", e => {
+        if (e.target === back) closeSheet();
+    });
+
+    document.body.appendChild(back);
+
+    activeSheet = back;
+
+    const file = makeEl("input");
+
+    file.type = "file";
+    file.accept = "image/*";
+    file.style.display = "none";
+
+    body.appendChild(file);
+
+    function showPicker(msg) {
+
+        Array.from(body.children).forEach(c => { if (c !== file) c.remove(); });
+
+        if (msg) body.appendChild(makeEl("p", "scan-err", msg));
+
+        body.appendChild(makeEl(
+            "p", "li-note",
+            "Kunan o pumili ng picture ng pagkain. Awtomatikong tatantiyahin ng AI ang calories at protein — " +
+            "puwede mo pang baguhin bago i-save."
+        ));
+
+        const pick = makeEl("button", "primary-btn", "📷 Kumuha / Pumili ng Picture");
+
+        pick.type = "button";
+
+        pick.addEventListener("click", () => file.click());
+
+        body.appendChild(pick);
+
+        const keyBtn = makeEl("button", "ghost-btn", "🔑 Palitan ang API key");
+
+        keyBtn.type = "button";
+
+        keyBtn.style.marginTop = "8px";
+
+        keyBtn.addEventListener("click", () => openGeminiKeySheet(openScanSheet));
+
+        body.appendChild(keyBtn);
+
+    }
+
+    file.addEventListener("change", async () => {
+
+        const f = file.files && file.files[0];
+
+        file.value = "";
+
+        if (!f) return;
+
+        Array.from(body.children).forEach(c => { if (c !== file) c.remove(); });
+
+        let shot;
+
+        try {
+            shot = await shrinkPhoto(f, 1024);
+        } catch (e) {
+            showPicker(e.message);
+            return;
+        }
+
+        const preview = makeEl("img", "scan-preview");
+
+        preview.src = shot.dataUrl;
+
+        preview.alt = "Picture ng pagkain";
+
+        body.appendChild(preview);
+
+        const status = makeEl("div", "scan-status");
+
+        status.appendChild(makeEl("span", "scan-spin"));
+
+        status.appendChild(makeEl("span", "", "Sinusuri ng AI ang pagkain…"));
+
+        body.appendChild(status);
+
+        let r;
+
+        try {
+
+            r = await runFoodScan(shot.base64);
+
+        } catch (e) {
+
+            if (activeSheet !== back) return;
+
+            showPicker(friendlyScanError(e));
+
+            return;
+        }
+
+        if (activeSheet !== back) return;
+
+        if (r.is_food === false) {
+
+            showPicker("Walang pagkaing nakita sa picture. Subukan ulit.");
+
+            return;
+        }
+
+        status.remove();
+
+        const items = Array.isArray(r.items) ? r.items : [];
+
+        const num = v => Math.max(0, Math.round((Number(v) || 0) * 10) / 10);
+
+        let totalK = num(r.kcal);
+        let totalP = num(r.protein);
+
+        if (!totalK && items.length) totalK = Math.round(items.reduce((s, i) => s + num(i.kcal), 0));
+        if (!totalP && items.length) totalP = num(items.reduce((s, i) => s + num(i.protein), 0));
+
+        if (items.length) {
+
+            const br = makeEl("div", "scan-break");
+
+            items.slice(0, 8).forEach(it => {
+
+                const line = makeEl("div");
+
+                const b = makeEl("b", "", String(it.name || "?").slice(0, 40));
+
+                line.appendChild(b);
+
+                line.appendChild(document.createTextNode(
+                    (it.portion ? " (" + String(it.portion).slice(0, 30) + ")" : "") +
+                    " — " + fmtNum(it.kcal) + " kcal, " + num(it.protein) + " g protein"
+                ));
+
+                br.appendChild(line);
+
+            });
+
+            body.appendChild(br);
+
+        }
+
+        const conf = { low: "mababa", medium: "katamtaman", high: "mataas" }[r.confidence] || "katamtaman";
+
+        body.appendChild(makeEl(
+            "p", "li-note",
+            "Tantiya lang ito (tiwala: " + conf + "). " + String(r.note || "").slice(0, 160) +
+            " Ayusin ang numbers kung may mali."
+        ));
+
+        const mk = (label, val, type, max) => {
+
+            const w = makeEl("div", "sheet-field");
+
+            w.appendChild(makeEl("label", "sheet-label", label));
+
+            const inp = makeEl("input", "field");
+
+            inp.type = type;
+
+            if (type === "number") { inp.inputMode = "decimal"; inp.step = "any"; }
+
+            if (max) inp.maxLength = max;
+
+            inp.value = val;
+
+            w.appendChild(inp);
+
+            return { w, inp };
+
+        };
+
+        const fName = mk("Pangalan", String(r.name || "Pagkain").slice(0, 30), "text", 30);
+        const fQty = mk("Ilan / servings", 1, "number");
+        const fK = mk("Calories (kcal)", Math.round(totalK), "number");
+        const fP = mk("Protein (g)", totalP, "number");
+
+        body.appendChild(fName.w);
+
+        const row = makeEl("div", "scan-row2");
+
+        row.appendChild(fK.w);
+        row.appendChild(fP.w);
+
+        body.appendChild(row);
+
+        body.appendChild(fQty.w);
+
+        body.appendChild(makeEl(
+            "p", "li-note",
+            "Ang calories at protein sa taas ay para sa BUONG picture. Kung 1 serving ang nasa picture, 1 ang ilagay sa 'Ilan'."
+        ));
+
+        const actions = makeEl("div", "entry-actions");
+
+        const add = makeEl("button", "primary-btn", "Idagdag sa Listahan");
+
+        add.type = "button";
+
+        add.addEventListener("click", () => {
+
+            const name = fName.inp.value.trim().slice(0, 30);
+            const kcal = Number(fK.inp.value);
+            const protein = Number(fP.inp.value) || 0;
+            const qty = Number(fQty.inp.value) || 1;
+
+            if (!name || !(kcal >= 0) || fK.inp.value === "" || kcal > 10000 || protein < 0 || protein > 1000 || !(qty > 0) || qty > 50) {
+
+                showToast("Tingnan ang pangalan at numbers");
+
+                return;
+            }
+
+            const list = (fitness.meals[calDay] = mealsOf(calDay));
+
+            list.push({
+                id: "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+                name,
+                qty: Math.round(qty * 100) / 100,
+                kcal: Math.round(kcal * qty),
+                protein: Math.round(protein * qty * 10) / 10
+            });
+
+            fitSave();
+
+            renderFitness();
+
+            closeSheet();
+
+            showToast("Naidagdag ✓");
+
+        });
+
+        const again = makeEl("button", "ghost-btn", "Ulitin");
+
+        again.type = "button";
+
+        again.addEventListener("click", () => showPicker());
+
+        actions.appendChild(add);
+
+        actions.appendChild(again);
+
+        body.appendChild(actions);
+
+    });
+
+    showPicker();
+
+}
+
+cEl("scanFood").addEventListener("click", openScanSheet);
 
 // ========== WORKOUT ==========
 
@@ -9782,6 +10374,70 @@ syncOldButton.addEventListener("click", () => {
 
 });
 
+// --- AI Food Scan ---
+const aiSection = makeSection("AI Food Scan");
+
+aiSection.appendChild(makeEl(
+    "p",
+    "li-note",
+    "Gumagamit ng libreng Google Gemini. Ang API key ay nasa phone mo lang — hindi kasama sa Export/backup."
+));
+
+const aiStatus = makeEl("p", "li-note");
+
+const aiRow = makeEl("div", "li-row");
+
+const aiKeyBtn = makeEl("button", "li-btn", "🔑 API key");
+const aiRemoveBtn = makeEl("button", "li-btn", "Alisin");
+
+aiKeyBtn.type = "button";
+aiRemoveBtn.type = "button";
+
+aiRow.appendChild(aiKeyBtn);
+aiRow.appendChild(aiRemoveBtn);
+
+const aiModelInput = makeEl("input", "li-input");
+
+aiModelInput.placeholder = "Model (optional) — iwan blanko para auto";
+aiModelInput.style.marginTop = "8px";
+aiModelInput.value = lsGet(GEMINI_MODEL_STORE);
+
+function refreshAiStatus() {
+
+    aiStatus.textContent = getGeminiKey()
+        ? "May naka-save na key ✓ (••••" + getGeminiKey().slice(-4) + ")"
+        : "Wala pang key. Pindutin ang 🔑 API key.";
+
+}
+
+aiKeyBtn.addEventListener("click", () => openGeminiKeySheet(refreshAiStatus));
+
+aiRemoveBtn.addEventListener("click", () => {
+
+    lsSet(GEMINI_KEY_STORE, "");
+
+    lsSet(GEMINI_MODEL_PICK, "");
+
+    refreshAiStatus();
+
+    showToast("Naalis ang key");
+
+});
+
+aiModelInput.addEventListener("change", () => {
+
+    lsSet(GEMINI_MODEL_STORE, aiModelInput.value.trim());
+
+    showToast("Na-save ✓");
+
+});
+
+aiSection.appendChild(aiStatus);
+aiSection.appendChild(aiRow);
+aiSection.appendChild(aiModelInput);
+
+refreshAiStatus();
+
 // --- Backup ---
 const backupSection = makeSection("Backup");
 
@@ -9824,7 +10480,7 @@ exportButton.addEventListener("click", () => {
 
     const backup = {
         app: "locked-in",
-        version: 13,
+        version: 14,
         exportedAt: new Date().toISOString(),
         data
     };
