@@ -6044,6 +6044,10 @@ function friendlyScanError(e) {
         return "Naabot na ang libreng limit ng Gemini (bawat minuto o araw). Maghintay saglit, o subukan ulit bukas.";
     }
 
+    if (e && [500, 502, 503, 504].includes(e.status)) {
+        return "Sobrang busy ng AI ng Google ngayon (hindi ito problema ng app o key mo). Subukan ulit pagkalipas ng ilang minuto.";
+    }
+
     if (e && e.status === 404) {
         return "Hindi nahanap ang AI model. Subukan ulit — o ilagay ang model name sa Settings → AI Food Scan.";
     }
@@ -6169,35 +6173,91 @@ function parseScanResult(data) {
 
 }
 
+function rankModels(names) {
+
+    const cands = names
+        .filter(n => /^gemini-[\d.]+-flash/.test(n))
+        .filter(n => !/image|live|tts|audio|native|embed|robotics|computer|thinking|vision-exp/.test(n));
+
+    const score = n => {
+
+        const v = parseFloat((n.match(/^gemini-([\d.]+)-flash/) || [])[1]) || 0;
+
+        return v * 100 - (/lite/.test(n) ? 30 : 0) - (/preview|exp/.test(n) ? 5 : 0);
+
+    };
+
+    return cands.sort((a, b) => score(b) - score(a));
+
+}
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
 async function runFoodScan(base64) {
 
     const key = getGeminiKey();
 
-    let model = await geminiModel(key, false);
+    const manual = lsGet(GEMINI_MODEL_STORE).trim();
 
-    let data;
+    const first = await geminiModel(key, false);
 
-    try {
+    const queue = [first];
 
-        data = await geminiRequest(key, model, base64);
+    let lastErr = null;
 
-    } catch (e) {
+    for (let i = 0; i < queue.length && i < 5; i++) {
 
-        if (e.status === 404 && !lsGet(GEMINI_MODEL_STORE).trim()) {
+        const model = queue[i];
 
-            lsSet(GEMINI_MODEL_PICK, "");
+        for (let attempt = 0; attempt < 2; attempt++) {
 
-            model = await geminiModel(key, true);
+            try {
 
-            data = await geminiRequest(key, model, base64);
+                const data = await geminiRequest(key, model, base64);
 
-        } else {
-            throw e;
+                if (model !== first && !manual) lsSet(GEMINI_MODEL_PICK, model);
+
+                return parseScanResult(data);
+
+            } catch (e) {
+
+                lastErr = e;
+
+                const busy = [500, 502, 503, 504].includes(e.status);
+
+                if (e.fatal) throw e;
+
+                if (busy && attempt === 0) {
+                    await wait(1500);
+                    continue;
+                }
+
+                break;
+
+            }
+
         }
+
+        // busy o 404 -> humanap ng ibang model
+        if (i === 0 && !manual) {
+
+            try {
+
+                const ranked = rankModels(await geminiListModels(key));
+
+                ranked.forEach(m => { if (!queue.includes(m)) queue.push(m); });
+
+            } catch (e) {
+                if (e && e.fatal) throw e;
+            }
+
+        }
+
+        if (manual) break;
 
     }
 
-    return parseScanResult(data);
+    throw lastErr || new Error("scan failed");
 
 }
 
