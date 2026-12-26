@@ -3827,6 +3827,19 @@ function openTransferSheet(existing) {
 
     const options = wallets.map(w => ({ value: w.id, label: w.name }));
 
+    // Ang fee ng transfer na ito (kasama ang mga lumang fee record)
+    const oldFee = t
+        ? transactions.find(x => x.feeFor === t.id) ||
+          transactions.find(x =>
+              !x.feeFor &&
+              x.type === "expense" &&
+              x.category === "Transfer fee" &&
+              x.wallet === t.wallet &&
+              x.date === t.date &&
+              x.note === `Fee: ${walletName(t.wallet)} → ${walletName(t.toWallet)}`
+          )
+        : null;
+
     openSheet({
         title: t ? "Edit Transfer" : "Transfer",
         submitLabel: "Save",
@@ -3850,6 +3863,13 @@ function openTransferSheet(existing) {
                 label: "Halaga (₱)",
                 type: "number",
                 value: t ? t.amount : "",
+                placeholder: "0"
+            },
+            {
+                key: "fee",
+                label: "Fee (₱, optional)",
+                type: "number",
+                value: oldFee ? oldFee.amount : "",
                 placeholder: "0"
             },
             {
@@ -3878,6 +3898,15 @@ function openTransferSheet(existing) {
                 return false;
             }
 
+            const fee = round2(Number(values.fee) || 0);
+
+            if (fee < 0) {
+
+                showToast("Mali ang fee");
+
+                return false;
+            }
+
             if (values.from === values.to) {
 
                 showToast("Magkaibang wallet ang piliin");
@@ -3892,7 +3921,14 @@ function openTransferSheet(existing) {
                 return false;
             }
 
-            if (!hasEnoughBalance(values.from, amount, t ? t.id : null)) {
+            // Ibalik muna ang lumang fee bago i-check ang balance
+            const refund = oldFee && oldFee.wallet === values.from
+                ? oldFee.amount
+                : 0;
+
+            const needed = round2(amount + fee - refund);
+
+            if (!hasEnoughBalance(values.from, needed, t ? t.id : null)) {
 
                 return false;
             }
@@ -3916,6 +3952,25 @@ function openTransferSheet(existing) {
 
             else transactions.push(record);
 
+            if (oldFee) {
+                transactions = transactions.filter(x => x.id !== oldFee.id);
+            }
+
+            if (fee > 0) {
+
+                transactions.push({
+                    id: oldFee ? oldFee.id : genId(),
+                    type: "expense",
+                    amount: fee,
+                    category: "Transfer fee",
+                    wallet: values.from,
+                    date: values.date,
+                    note: `Fee: ${walletName(values.from)} → ${walletName(values.to)}`,
+                    feeFor: record.id
+                });
+
+            }
+
             saveTransactions();
 
             renderMoney();
@@ -3930,7 +3985,9 @@ function openTransferSheet(existing) {
 
                 if (!confirm("Burahin ang transfer na ito?")) return false;
 
-                transactions = transactions.filter(x => x.id !== t.id);
+                transactions = transactions.filter(x =>
+                    x.id !== t.id && !(oldFee && x.id === oldFee.id)
+                );
 
                 saveTransactions();
 
