@@ -5579,7 +5579,7 @@ const calPanel = fitPanel("calories", `
     <section class="work-stats money-stats">
         <div class="section-heading">
             <div>
-                <p class="eyebrow">KATAWAN</p>
+                <p class="eyebrow">BODY</p>
                 <h2>Calories</h2>
             </div>
             <button type="button" class="chip-btn" data-el="goal">🎯 Target</button>
@@ -6704,7 +6704,7 @@ const wkPanel = fitPanel("workout", `
     <section class="work-stats">
         <div class="section-heading">
             <div>
-                <p class="eyebrow">KATAWAN</p>
+                <p class="eyebrow">BODY</p>
                 <h2>Workout</h2>
             </div>
             <button type="button" class="chip-btn" data-el="addEx">＋ Ehersisyo</button>
@@ -7079,7 +7079,7 @@ const wtPanel = fitPanel("weight", `
     <section class="work-stats money-stats">
         <div class="section-heading">
             <div>
-                <p class="eyebrow">KATAWAN</p>
+                <p class="eyebrow">BODY</p>
                 <h2>Weight</h2>
             </div>
             <button type="button" class="chip-btn" data-el="addW">＋ Weight</button>
@@ -7309,7 +7309,7 @@ const wtrPanel = fitPanel("water", `
     <section class="work-stats money-stats">
         <div class="section-heading">
             <div>
-                <p class="eyebrow">KATAWAN</p>
+                <p class="eyebrow">BODY</p>
                 <h2>Water</h2>
             </div>
             <button type="button" class="chip-btn" data-el="goal">🎯 Target</button>
@@ -9515,7 +9515,7 @@ const SECTIONS = [
         id: "calories",
         title: "Calories",
         icon: "🍽",
-        group: "KATAWAN",
+        group: "BODY",
         summary: () => {
 
             const t = mealTotals(today);
@@ -9528,14 +9528,14 @@ const SECTIONS = [
         id: "workout",
         title: "Workout",
         icon: "🏋️",
-        group: "KATAWAN",
+        group: "BODY",
         summary: () => workoutDaysThisWeek() + "/7"
     },
     {
         id: "water",
         title: "Water",
         icon: "💧",
-        group: "KATAWAN",
+        group: "BODY",
         summary: () => {
 
             const ml = Number(fitness.water[today]) || 0;
@@ -9548,7 +9548,7 @@ const SECTIONS = [
         id: "weight",
         title: "Weight",
         icon: "⚖️",
-        group: "KATAWAN",
+        group: "BODY",
         summary: () => {
 
             const k = latestWeightKey();
