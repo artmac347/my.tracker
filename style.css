@@ -1705,3 +1705,10 @@ button:focus-visible { outline:2px solid var(--red); outline-offset:2px; }
 .card-menu .set-row { padding:11px 0; gap:14px; }
 .swatches { display:flex; flex-wrap:wrap; gap:10px; }
 .swatch { width:32px; height:32px; border-radius:50%; border:2px solid rgba(255,255,255,.35); padding:0; }
+
+/* Para kasya ang pangalan sa card (hal. Maribank) */
+.bank-card { padding:12px; }
+.bc-top { gap:6px; }
+.bc-logo { width:28px; height:28px; border-radius:8px; font-size:.95rem; }
+.bc-name { font-size:.85rem; }
+.bc-more { font-size:1.1rem; padding-left:0; }
