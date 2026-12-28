@@ -525,6 +525,8 @@ function createChecklist(cfg) {
 
             del.addEventListener("click", () => {
 
+                if (!confirm(`Are you sure you want to delete "${item.name}"?`)) return;
+
                 items.splice(index, 1);
 
                 saveData();
@@ -8953,16 +8955,10 @@ const profEl = name => profPanel.querySelector(`[data-el="${name}"]`);
 
 function firstUseDate() {
 
-    const keys = [];
-
-    [habitsTracker.getHistory(), vitaminsTracker.getHistory(), fitness.meals,
-        fitness.workouts, fitness.weights, fitness.water].forEach(obj => {
-
-        Object.keys(obj || {}).forEach(k => { if (isDateKey(k)) keys.push(k); });
-
-    });
-
-    transactions.forEach(t => { if (isDateKey(t.date)) keys.push(t.date); });
+    // Habits at vitamins history lang: sa mismong araw ng paggamit ito
+    // naitatala. Ang ibang record ay pwedeng lagyan ng lumang petsa.
+    const keys = [habitsTracker.getHistory(), vitaminsTracker.getHistory()]
+        .flatMap(obj => Object.keys(obj || {}).filter(isDateKey));
 
     return keys.length ? keys.sort()[0] : null;
 
