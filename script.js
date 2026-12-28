@@ -377,6 +377,14 @@ function checklistTemplate(c) {
 
 }
 
+// Kunin ang oras sa pangalan, hal. "Eat 11:30am" o "Gym 8 pm"
+function timeOfName(name) {
+    const m = String(name).match(/(\d{1,2})(?::(\d{2}))?\s*([ap])\.?\s?m/i);
+    if (!m) return 24 * 60;
+    const hour = Number(m[1]) % 12 + (m[3].toLowerCase() === "p" ? 12 : 0);
+    return hour * 60 + Number(m[2] || 0);
+}
+
 function createChecklist(cfg) {
 
     const root = makeEl("div", "panel");
@@ -473,6 +481,9 @@ function createChecklist(cfg) {
 
         list.innerHTML = "";
 
+        // Ayos ayon sa oras: pinakaumaga muna; walang oras sa dulo
+        items.sort((a, b) => timeOfName(a.name) - timeOfName(b.name));
+
         if (items.length === 0) {
 
             list.innerHTML = `
@@ -521,7 +532,29 @@ function createChecklist(cfg) {
             });
 
             row.appendChild(checkbox);
+            const edit = makeEl("button", "delete-btn rename-btn", "✎");
+
+            edit.type = "button";
+            edit.setAttribute("aria-label", "Rename");
+
+            edit.addEventListener("click", () => {
+                openSheet({
+                    title: "Rename",
+                    fields: [{ key: "name", label: "Pangalan at oras", value: item.name, maxLength: 60 }],
+                    onSubmit(values) {
+                        const next = values.name.trim();
+                        if (!next) {
+                            showToast("Ilagay ang pangalan");
+                            return false;
+                        }
+                        item.name = next;
+                        saveData();
+                    }
+                });
+            });
+
             row.appendChild(name);
+            row.appendChild(edit);
             row.appendChild(del);
 
             list.appendChild(row);
@@ -7678,7 +7711,7 @@ function attTemplate() {
         <section class="work-stats money-stats">
             <div class="section-heading">
                 <div>
-                    <p class="eyebrow">WORK IN JERUSALEM</p>
+                    <p class="eyebrow">WORK IN.</p>
                     <h2>My Attendance</h2>
                 </div>
             </div>
@@ -8927,6 +8960,30 @@ function firstUseDate() {
 
 }
 
+// Gupitin nang square at paliitin bago i-save
+function savePhoto(file) {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+        const size = Math.min(img.width, img.height);
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 400;
+        canvas.getContext("2d").drawImage(img,
+            (img.width - size) / 2, (img.height - size) / 2, size, size, 0, 0, 400, 400);
+        URL.revokeObjectURL(url);
+        try {
+            localStorage.setItem("lockedInPhoto", canvas.toDataURL("image/jpeg", 0.85));
+            renderProfile();
+            paintSettingsHero();
+        } catch (e) {
+            showToast("Hindi ma-save, puno na ang storage");
+        }
+    };
+    img.onerror = () => showToast("Hindi mabasa ang picture");
+    img.src = url;
+}
+
 function renderProfile() {
 
     const name = settings.name.trim();
@@ -8939,18 +8996,36 @@ function renderProfile() {
 
     box.appendChild(letter);
 
-    const heroImg = document.querySelector(".welcome img");
+    // Sariling picture ng user (naka-save lang sa phone niya)
+    let photo = "";
+    try { photo = localStorage.getItem("lockedInPhoto") || ""; } catch (e) { /* ignore */ }
 
-    if (heroImg && heroImg.getAttribute("src")) {
-
+    if (photo) {
         const img = makeEl("img", "avatar");
+        img.alt = "Profile picture";
+        img.src = photo;
+        letter.replaceWith(img);
+    }
 
-        img.alt = "profile";
+    const picker = makeEl("input", "");
+    picker.type = "file";
+    picker.accept = "image/*";
+    picker.hidden = true;
+    picker.addEventListener("change", () => savePhoto(picker.files[0]));
 
-        img.addEventListener("load", () => letter.replaceWith(img));
+    const pick = makeEl("button", "ghost-btn", photo ? "Palitan ang picture" : "Maglagay ng picture");
+    pick.type = "button";
+    pick.addEventListener("click", () => picker.click());
+    box.append(pick, picker);
 
-        img.src = heroImg.getAttribute("src");
-
+    if (photo) {
+        const remove = makeEl("button", "ghost-btn", "Alisin");
+        remove.type = "button";
+        remove.addEventListener("click", () => {
+            localStorage.removeItem("lockedInPhoto");
+            renderProfile();
+        });
+        box.append(remove);
     }
 
     profEl("name").textContent = name || "Walang pangalan pa";
@@ -9476,7 +9551,7 @@ const SECTIONS = [
         id: "attendance",
         title: "My Attendance",
         icon: "📋",
-        group: "WORK IN JERUSALEM",
+        group: "WORK IN.",
         summary: () => pctText(attTotal(monthKeyOf(new Date())).percent)
     },
     {
@@ -10901,6 +10976,8 @@ panel.appendChild(makeEl(
 
 function openSettings() {
 
+    showSettingsList();
+
     nameInput.value = settings.name;
 
     refreshWorkWalletSelect();
@@ -10932,6 +11009,7 @@ document.addEventListener("keydown", event => {
 });
 
 document.body.appendChild(backdrop);
+buildSettingsMenu();
 
 
 // ========================================
@@ -10963,4 +11041,129 @@ if ("serviceWorker" in navigator) {
 
     });
 
+}
+
+
+// ---------- App feel: back button at walang zoom ----------
+(function appShell() {
+    const guard = () => {
+        if (!history.state || !history.state.guard) history.pushState({ guard: true }, "");
+    };
+    // Kailangan muna ng tap bago payagan ng browser ang guard
+    document.addEventListener("click", guard, true);
+    document.addEventListener("touchend", guard, { capture: true, passive: true });
+
+    window.addEventListener("popstate", () => {
+        const open = document.querySelectorAll(".li-backdrop.open");
+        const top = open[open.length - 1];
+
+        if (top) {
+            const x = top.querySelector(".li-close");
+            if (x) x.click();
+            else top.classList.remove("open");
+        } else if (sidebar.classList.contains("open")) {
+            closeSidebar();
+        } else if (currentSectionId !== "home") {
+            showSection("home");
+        }
+        guard();
+    });
+
+    // iPhone pinch zoom
+    ["gesturestart", "gesturechange"].forEach(type =>
+        document.addEventListener(type, e => e.preventDefault(), { passive: false }));
+})();
+
+
+// ---------- Settings na parang FB ----------
+function svgIcon(path) {
+    const span = makeEl("span", "set-icon");
+    span.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+    return span;
+}
+
+function paintSettingsHero() {
+    const pic = backdrop.querySelector(".set-pic");
+    if (!pic) return;
+    const name = settings.name.trim();
+    let photo = "";
+    try { photo = localStorage.getItem("lockedInPhoto") || ""; } catch (e) { /* ignore */ }
+    pic.textContent = photo ? "" : (name || "L").charAt(0).toUpperCase();
+    pic.style.backgroundImage = photo ? `url("${photo}")` : "";
+    backdrop.querySelector(".set-name").textContent = name || "Walang pangalan pa";
+}
+
+function showSettingsList() {
+    panel.classList.remove("sub");
+    panel.querySelectorAll(".li-section").forEach(x => x.classList.remove("shown"));
+    head.querySelector("h2").textContent = "Settings";
+    panel.scrollTop = 0;
+    paintSettingsHero();
+}
+
+function buildSettingsMenu() {
+    backdrop.classList.add("fb-settings");
+    closeButton.textContent = "←";
+    closeButton.setAttribute("aria-label", "Back");
+
+    // Sa loob ng sub-page, ang back ay babalik muna sa listahan
+    closeButton.addEventListener("click", event => {
+        if (!panel.classList.contains("sub")) return;
+        event.stopImmediatePropagation();
+        showSettingsList();
+    }, true);
+
+    const menu = makeEl("div", "set-menu");
+
+    const hero = makeEl("div", "set-hero");
+    const wrap = makeEl("div", "set-picwrap");
+    const camera = makeEl("button", "set-camera");
+    camera.type = "button";
+    camera.setAttribute("aria-label", "Palitan ang picture");
+    camera.appendChild(svgIcon('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'));
+    const picker = makeEl("input", "");
+    picker.type = "file";
+    picker.accept = "image/*";
+    picker.hidden = true;
+    picker.addEventListener("change", () => savePhoto(picker.files[0]));
+    camera.addEventListener("click", () => picker.click());
+    wrap.append(makeEl("div", "set-pic"), camera, picker);
+    hero.append(wrap, makeEl("strong", "set-name"));
+    menu.appendChild(hero);
+
+    const info = {
+        "Profile": ["Your account", "Pangalan mo", '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>'],
+        "Weekly view (Habits at Vitamins)": ["Preferences", "Rolling o Sun – Sat", '<path d="M4 5h16v16H4zM4 10h16M8 3v4M16 3v4"/>'],
+        "Money": ["Preferences", "Sahod at gas", '<path d="M3 6h18v13H3zM16 12.5h2"/>'],
+        "AI Food Scan": ["Preferences", "API key at model", '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M8 12h8"/>'],
+        "Backup": ["Your data", "Export at import", '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'],
+        "Danger zone": ["Your data", "Burahin ang records", '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>']
+    };
+
+    let group = "";
+    panel.querySelectorAll(".li-section").forEach(section => {
+        const title = section.querySelector("h3").textContent;
+        const [label, sub, path] = info[title] || ["Iba pa", "", '<circle cx="12" cy="12" r="8"/>'];
+        if (label !== group) {
+            group = label;
+            menu.appendChild(makeEl("p", "set-group", label));
+        }
+        const row = makeEl("button", "set-row");
+        row.type = "button";
+        const text = makeEl("span", "set-text");
+        const shortTitle = title.startsWith("Weekly") ? "Weekly view" : title;
+        text.append(makeEl("b", "", shortTitle), makeEl("small", "", sub));
+        row.append(svgIcon(path), text);
+        row.addEventListener("click", () => {
+            panel.classList.add("sub");
+            section.classList.add("shown");
+            head.querySelector("h2").textContent = shortTitle;
+            panel.scrollTop = 0;
+        });
+        menu.appendChild(row);
+    });
+
+    head.after(menu);
+    paintSettingsHero();
+    nameInput.addEventListener("input", paintSettingsHero);
 }
