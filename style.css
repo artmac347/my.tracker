@@ -1679,3 +1679,29 @@ button:focus-visible { outline:2px solid var(--red); outline-offset:2px; }
 .set-text small { color:#b0b3b8; }
 .rename-btn { font-size:1rem; margin-left:auto; }
 .habit-item .habit-name { flex:1; }
+
+/* ---------- Wallet cards ---------- */
+.card-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px; }
+.card-grid > :not(.bank-card) { grid-column:1 / -1; }
+.bank-card { display:flex; flex-direction:column; justify-content:space-between; gap:10px; aspect-ratio:1.45; min-width:0; padding:14px; border:0; border-radius:16px; color:#fff; text-align:left; font:inherit; overflow:hidden; }
+.bc-top { display:flex; justify-content:space-between; align-items:flex-start; gap:6px; }
+.bc-name { font-weight:700; line-height:1.2; overflow-wrap:anywhere; }
+.bc-chip { flex:none; width:28px; height:20px; border-radius:5px; background:linear-gradient(135deg,#ffe8a3,#c9a13b); }
+.bc-mid { display:flex; flex-direction:column; }
+.bc-mid small { font-size:.62rem; opacity:.8; }
+.bc-mid strong { font-size:1.3rem; }
+.bc-flow { font-size:.66rem; opacity:.85; }
+
+.bc-top { justify-content:flex-start; gap:8px; }
+.bc-logo { flex:none; width:34px; height:34px; border-radius:10px; background:#fff center/cover; color:#111; display:grid; place-items:center; font-weight:800; font-size:1.1rem; }
+.bc-title { display:flex; flex-direction:column; min-width:0; }
+.bc-title small { font-size:.62rem; opacity:.75; }
+
+.bank-card { aspect-ratio:auto; min-height:150px; cursor:pointer; }
+.bc-title { flex:1; }
+.bc-more { flex:none; background:none; border:0; color:#fff; font-size:1.3rem; line-height:1; padding:0 2px 8px 6px; }
+.card-menu .li-panel { padding-bottom:calc(18px + env(safe-area-inset-bottom, 0px)); }
+.card-menu h2 { font-size:1.1rem; }
+.card-menu .set-row { padding:11px 0; gap:14px; }
+.swatches { display:flex; flex-wrap:wrap; gap:10px; }
+.swatch { width:32px; height:32px; border-radius:50%; border:2px solid rgba(255,255,255,.35); padding:0; }

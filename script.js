@@ -3712,28 +3712,34 @@ function renderBalance() {
 
         const flow = walletFlow(w.id, key);
 
-        const row = makeEl("button", "work-row wallet-row");
+        const row = makeEl("div", "bank-card");
 
-        row.type = "button";
+        row.tabIndex = 0;
+        row.style.background = readMap("lockedInWalletColors")[w.id] || cardColor(w.name);
+        box.classList.add("card-grid");
 
-        row.appendChild(makeEl("span", "tx-icon", "👛"));
+        const top = makeEl("span", "bc-top");
+        const title = makeEl("span", "bc-title");
+        title.append(makeEl("span", "bc-name", w.name), makeEl("small", "", "PHP"));
+        const more = makeEl("button", "bc-more", "⋯");
+        more.type = "button";
+        more.setAttribute("aria-label", "Card options");
+        more.addEventListener("click", event => {
+            event.stopPropagation();
+            openCardMenu(w);
+        });
+        top.append(logoBadge(w), title, more);
 
-        const main = makeEl("div", "row-main");
+        const mid = makeEl("span", "bc-mid");
+        mid.append(
+            makeEl("small", "", "BALANCE"),
+            makeEl("strong", "", money(balance))
+        );
 
-        main.appendChild(makeEl("span", "row-date", w.name));
-
-        main.appendChild(makeEl(
+        row.append(top, mid, makeEl(
             "span",
-            "row-site",
-            `Pumasok ${money(flow.inflow)} · Lumabas ${money(flow.outflow)}`
-        ));
-
-        row.appendChild(main);
-
-        row.appendChild(makeEl(
-            "span",
-            "row-pay" + (balance < 0 ? " is-exp" : ""),
-            money(balance)
+            "bc-flow",
+            `In ${money(flow.inflow)} · Out ${money(flow.outflow)}`
         ));
 
         row.addEventListener("click", () => openWalletSheet(w));
@@ -11170,4 +11176,124 @@ function buildSettingsMenu() {
     head.after(menu);
     paintSettingsHero();
     nameInput.addEventListener("input", paintSettingsHero);
+}
+
+// Kulay ng card ayon sa pangalan ng wallet
+function cardColor(name) {
+    const n = String(name).toLowerCase();
+    const known = [
+        [/g-?cash/, "#0a6cff", "#0443a8"],
+        [/maya/, "#12945a", "#06482c"],
+        [/mari|seabank/, "#e8590c", "#9a2f05"],
+        [/palawan/, "#7a9a01", "#3f5200"],
+        [/cash/, "#0f8b8d", "#07484a"],
+        [/ipon|saving/, "#7048e8", "#3b1f99"]
+    ];
+    const others = [["#c2255c", "#70102f"], ["#3b5bdb", "#1c2c7a"], ["#495057", "#212529"]];
+    const hit = known.find(k => k[0].test(n));
+    const [from, to] = hit ? [hit[1], hit[2]] : others[n.length % others.length];
+    return `linear-gradient(135deg, ${from}, ${to})`;
+}
+
+function readMap(key) {
+    try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (e) { return {}; }
+}
+
+function saveMap(key, map) {
+    try {
+        localStorage.setItem(key, JSON.stringify(map));
+        renderMoney();
+    } catch (e) {
+        showToast("Couldn't save, storage is full");
+    }
+}
+
+// Badge ng card: unang letra, o sariling logo na in-upload ng user
+function logoBadge(w) {
+    const icon = readMap("lockedInWalletIcons")[w.id];
+    const badge = makeEl("span", "bc-logo", icon ? "" : w.name.trim().charAt(0).toUpperCase());
+    if (icon) badge.style.backgroundImage = `url("${icon}")`;
+    return badge;
+}
+
+function pickLogo(w) {
+    const picker = makeEl("input", "");
+    picker.type = "file";
+    picker.accept = "image/*";
+    picker.addEventListener("change", () => {
+        const file = picker.files[0];
+        if (!file) return;
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+            const canvas = document.createElement("canvas");
+            canvas.width = canvas.height = 96;
+            const size = Math.min(img.width, img.height);
+            canvas.getContext("2d").drawImage(img,
+                (img.width - size) / 2, (img.height - size) / 2, size, size, 0, 0, 96, 96);
+            URL.revokeObjectURL(url);
+            const icons = readMap("lockedInWalletIcons");
+            icons[w.id] = canvas.toDataURL("image/png");
+            saveMap("lockedInWalletIcons", icons);
+        };
+        img.onerror = () => showToast("Couldn't read the picture");
+        img.src = url;
+    });
+    picker.click();
+}
+
+// Maliit na menu ng card (⋯)
+function openCardMenu(w) {
+    const back = makeEl("div", "li-backdrop open card-menu");
+    const box = makeEl("div", "li-panel");
+    const close = () => back.remove();
+
+    const top = makeEl("div", "li-head");
+    const x = makeEl("button", "li-close", "✕");
+    x.type = "button";
+    x.addEventListener("click", close);
+    top.append(makeEl("h2", "", w.name), x);
+    box.appendChild(top);
+
+    const row = (path, label, action) => {
+        const button = makeEl("button", "set-row");
+        button.type = "button";
+        button.append(svgIcon(path), makeEl("span", "", label));
+        button.addEventListener("click", () => { close(); action(); });
+        box.appendChild(button);
+    };
+
+    row('<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>', "Edit wallet", () => openWalletSheet(w));
+    row('<path d="M4 5h16v14H4zM4 16l5-5 5 5 3-3 3 3"/>', "Change logo", () => pickLogo(w));
+
+    if (readMap("lockedInWalletIcons")[w.id]) {
+        row('<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>', "Remove logo", () => {
+            const icons = readMap("lockedInWalletIcons");
+            delete icons[w.id];
+            saveMap("lockedInWalletIcons", icons);
+        });
+    }
+
+    row('<path d="M4 8h14l-4-4M20 16H6l4 4"/>', "Transfer", () => openTransferSheet());
+
+    box.appendChild(makeEl("p", "set-group", "Card color"));
+    const swatches = makeEl("div", "swatches");
+    ["#0a6cff", "#12945a", "#e8590c", "#d6336c", "#7048e8", "#0f8b8d", "#343a40"].forEach(color => {
+        const dot = makeEl("button", "swatch");
+        dot.type = "button";
+        dot.style.background = color;
+        dot.setAttribute("aria-label", "Color " + color);
+        dot.addEventListener("click", () => {
+            const colors = readMap("lockedInWalletColors");
+            colors[w.id] = color;
+            close();
+            saveMap("lockedInWalletColors", colors);
+        });
+        swatches.appendChild(dot);
+    });
+    box.appendChild(swatches);
+
+    back.appendChild(box);
+    back.addEventListener("click", event => { if (event.target === back) close(); });
+    document.body.appendChild(back);
 }
