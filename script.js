@@ -540,11 +540,11 @@ function createChecklist(cfg) {
             edit.addEventListener("click", () => {
                 openSheet({
                     title: "Rename",
-                    fields: [{ key: "name", label: "Pangalan at oras", value: item.name, maxLength: 60 }],
+                    fields: [{ key: "name", label: "Name and time", value: item.name, maxLength: 60 }],
                     onSubmit(values) {
                         const next = values.name.trim();
                         if (!next) {
-                            showToast("Ilagay ang pangalan");
+                            showToast("Enter a name");
                             return false;
                         }
                         item.name = next;
@@ -931,7 +931,7 @@ function workTemplate() {
                     <div>
                         <small data-el="weekRange">THIS WEEK</small>
                         <h3 data-el="weekDays">0 days</h3>
-                        <p data-el="weekPay">₱0 sahod</p>
+                        <p data-el="weekPay">₱0 pay</p>
                         <p class="work-detail" data-el="weekDetail"></p>
                     </div>
                     <div class="stats-icon" data-el="jobIcon">🛠</div>
@@ -954,7 +954,7 @@ function workTemplate() {
             <div class="section-heading">
                 <div>
                     <p class="eyebrow">BUWANANG BUOD</p>
-                    <h2>Kita bawat buwan</h2>
+                    <h2>Income per month</h2>
                 </div>
             </div>
 
@@ -965,7 +965,7 @@ function workTemplate() {
             <div class="section-heading">
                 <div>
                     <p class="eyebrow">WORK LOG</p>
-                    <h2>Pili ng araw</h2>
+                    <h2>Pick a day</h2>
                 </div>
             </div>
 
@@ -982,7 +982,7 @@ function workTemplate() {
                     <span><i class="legend-complete"></i> Worked</span>
                     <span><i class="legend-off"></i> Off</span>
                     <span><i class="legend-empty"></i> No record</span>
-                    <span><i class="legend-unpaid"></i> Hindi pa bayad</span>
+                    <span><i class="legend-unpaid"></i> Unpaid</span>
                 </div>
 
                 <div class="entry">
@@ -995,20 +995,20 @@ function workTemplate() {
 
                     <div data-el="fields">
                         <input class="field" type="text" data-el="site"
-                            placeholder="Site / trabaho (hal. Tile work)"
+                            placeholder="Site / job (e.g. Tile work)"
                             maxlength="60">
 
                         <input class="field" type="number" data-el="pay"
                             inputmode="decimal" min="0" step="any"
-                            placeholder="Sahod (₱)">
+                            placeholder="Pay (₱)">
 
                         <input class="field" type="number" data-el="gas"
                             inputmode="decimal" min="0" step="any"
-                            placeholder="Gas ngayong araw (₱)">
+                            placeholder="Gas today (₱)">
 
                         <div class="toggle-row paid-row">
-                            <button type="button" class="toggle-btn" data-el="btnPaid">✅ Natanggap na</button>
-                            <button type="button" class="toggle-btn off-btn" data-el="btnUnpaid">⏳ Hindi pa</button>
+                            <button type="button" class="toggle-btn" data-el="btnPaid">✅ Received</button>
+                            <button type="button" class="toggle-btn off-btn" data-el="btnUnpaid">⏳ Not yet</button>
                         </div>
                     </div>
 
@@ -1069,7 +1069,7 @@ jobsData.list = jobsData.list
     .filter(j => j && typeof j.id === "string" && j.id !== MAIN_JOB)
     .map(j => ({
         id: j.id,
-        name: String(j.name || "Trabaho").slice(0, 30),
+        name: String(j.name || "Work").slice(0, 30),
         icon: String(j.icon || "💼").slice(0, 4),
         defaultPay: Number(j.defaultPay) > 0 ? Number(j.defaultPay) : 0
     }));
@@ -1361,7 +1361,7 @@ function renderWorkStats() {
     wEl("weekDays").textContent =
         `${week.days} ${week.days === 1 ? "day" : "days"} worked`;
 
-    wEl("weekPay").textContent = peso(week.pay) + " sahod";
+    wEl("weekPay").textContent = peso(week.pay) + " pay";
 
     wEl("weekDetail").textContent = workDetailText(week);
 
@@ -1425,8 +1425,8 @@ function renderWorkPending() {
     box.style.display = "";
 
     let text = pending.days === 0
-        ? "✅ Wala ka nang hinihintay na sahod"
-        : `⏳ Hinihintay pa: ${peso(pending.amount)} (${pending.days} araw)`;
+        ? "✅ No pending pay"
+        : `⏳ Still pending: ${peso(pending.amount)} (${pending.days} days)`;
 
     const deduct = typeof deductFromPayTotal === "function"
         ? deductFromPayTotal()
@@ -1434,10 +1434,10 @@ function renderWorkPending() {
 
     if (deduct > 0) {
 
-        text += `\n− Bali/utang na ibabawas: ${peso(deduct)}`;
+        text += `\n− Advance/debt to deduct: ${peso(deduct)}`;
 
         if (pending.days > 0) {
-            text += `\n→ Matatanggap mo ≈ ${peso(Math.max(0, pending.amount - deduct))}`;
+            text += `\n→ You’ll receive ≈ ${peso(Math.max(0, pending.amount - deduct))}`;
         }
 
     }
@@ -1529,7 +1529,7 @@ function renderWorkRecent() {
         list.appendChild(makeEl(
             "div",
             "work-empty",
-            "Wala pang record ngayong buwan."
+            "No records this month yet."
         ));
 
         return;
@@ -1626,7 +1626,7 @@ function renderWorkMonths() {
         host.appendChild(makeEl(
             "p",
             "rec-note",
-            "Wala pang naitalang araw ng trabaho."
+            "No work days logged yet."
         ));
 
         return;
@@ -1655,7 +1655,7 @@ function renderWorkMonths() {
         left.appendChild(makeEl(
             "div",
             "debt-sub",
-            `${sum.days} ${sum.days === 1 ? "araw" : "araw"} nagtrabaho`
+            `${sum.days} ${sum.days === 1 ? "days" : "days"} nagtrabaho`
         ));
 
         top.appendChild(left);
@@ -1724,13 +1724,13 @@ function renderJobHeader() {
 
     edit.type = "button";
 
-    edit.setAttribute("aria-label", "Ayusin ang trabaho");
+    edit.setAttribute("aria-label", "Edit job");
 
     edit.addEventListener("click", () => openJobSheet(job));
 
     bar.appendChild(edit);
 
-    const add = makeEl("button", "job-chip ghost", "＋ Trabaho");
+    const add = makeEl("button", "job-chip ghost", "＋ Job");
 
     add.type = "button";
 
@@ -1765,7 +1765,7 @@ function switchJob(id) {
 }
 
 const JOB_ICONS = [
-    ["💼", "💼 Trabaho"],
+    ["💼", "💼 Work"],
     ["🏪", "🏪 Tindahan"],
     ["🛠", "🛠 Construction"],
     ["🍔", "🍔 Kainan"],
@@ -1780,12 +1780,12 @@ function openJobSheet(existing) {
     const job = existing || null;
 
     openSheet({
-        title: job ? "Ayusin ang Trabaho" : "Bagong Trabaho",
+        title: job ? "Edit Job" : "New Job",
         submitLabel: "Save",
         fields: [
             {
                 key: "name",
-                label: "Pangalan ng trabaho",
+                label: "Job name",
                 type: "text",
                 value: job ? job.name : "",
                 placeholder: "Hal. Malaking Tindahan",
@@ -1800,21 +1800,21 @@ function openJobSheet(existing) {
             },
             {
                 key: "defaultPay",
-                label: "Karaniwang sahod kada araw (₱, optional)",
+                label: "Usual daily pay (₱, optional)",
                 type: "number",
                 value: job && job.defaultPay ? job.defaultPay : "",
                 placeholder: "0"
             }
         ],
-        note: "Ang karaniwang sahod ay kusang lalabas sa Sahod kapag " +
-            "nagdagdag ka ng bagong araw. Mababago mo pa rin ito bawat araw.",
+        note: "Your usual pay fills in automatically when " +
+            "you add a new day. You can still change it per day.",
         onSubmit(values) {
 
             const name = values.name.trim();
 
             if (!name) {
 
-                showToast("Ilagay ang pangalan");
+                showToast("Enter a name");
 
                 return false;
             }
@@ -1843,7 +1843,7 @@ function openJobSheet(existing) {
 
                 refreshSidebar();
 
-                showToast("Na-save ang trabaho ✓");
+                showToast("Job saved ✓");
 
                 return;
             }
@@ -1861,16 +1861,16 @@ function openJobSheet(existing) {
 
             switchJob(created.id);
 
-            showToast("Nadagdag ang trabaho ✓");
+            showToast("Job added ✓");
 
         },
         onDelete: job && job.id !== MAIN_JOB
             ? () => {
 
                 if (!confirm(
-                    `Burahin ang "${job.name}" at ang lahat ng araw at sahod nito? ` +
-                    "Mabubura rin ang mga transaction na naka-link dito. " +
-                    "Hindi na ito mababawi."
+                    `Delete \"${job.name}\" with all its days and pay? ` +
+                    "Linked transactions will also be deleted. " +
+                    "This can't be undone."
                 )) {
                     return false;
                 }
@@ -1910,7 +1910,7 @@ function openJobSheet(existing) {
 
                 refreshSidebar();
 
-                showToast("Na-burahin ang trabaho");
+                showToast("Job deleted");
 
             }
             : null
@@ -2010,8 +2010,8 @@ wEl("save").addEventListener("click", () => {
 
     showToast(
         paidTo
-            ? "Na-save ✓ · pumasok sa " + paidTo
-            : (draftWorked && draftPaid ? "Na-save ✓" : "Na-save ✓ · hinihintay pa ang sahod")
+            ? "Saved ✓ · added to " + paidTo
+            : (draftWorked && draftPaid ? "Saved ✓" : "Saved ✓ · pay pending")
     );
 
 });
@@ -2020,7 +2020,7 @@ wEl("clear").addEventListener("click", () => {
 
     if (!workLog[workSelected]) return;
 
-    if (!confirm("Burahin ang record ng araw na ito?")) return;
+    if (!confirm("Delete this day's record?")) return;
 
     delete workLog[workSelected];
 
@@ -2036,7 +2036,7 @@ wEl("clear").addEventListener("click", () => {
 
     renderRecords();
 
-    showToast("Na-clear ang record");
+    showToast("Record cleared");
 
 });
 
@@ -2091,31 +2091,31 @@ const vitaminsTracker = createChecklist({
 // ========================================
 
 const EXPENSE_CATEGORIES = [
-    "Pagkain", "Pamasahe", " gasoline", "Load", "Bills",
-    "Kalusugan", "Gamit", "Libangan", "Utang", "piso Wi-Fi", "Iba pa"
+    "Food", "Fare", " gasoline", "Load", "Bills",
+    "Health", "Items", "Leisure", "Debt", "piso Wi-Fi", "Other"
 ];
 
 const INCOME_CATEGORIES = [
-    "Sahod", "Allowance", "Negosyo", "Regalo", "Utang", "Iba pa"
+    "Salary", "Allowance", "Business", "Gift", "Debt", "Other"
 ];
 
 const CATEGORY_ICONS = {
-    "Pagkain": "🍚",
-    "Pamasahe": "🚌",
+    "Food": "🍚",
+    "Fare": "🚌",
     "gasoline": "⛽",
     " gasoline": "⛽", 
     "Load": "📱",
     "Bills": "💡",
-    "Kalusugan": "💊",
-    "Gamit": "🛒",
-    "Libangan": "🎮",
+    "Health": "💊",
+    "Items": "🛒",
+    "Leisure": "🎮",
     "piso Wi-Fi": "📡",
-    "Iba pa": "✦",
-    "Sahod": "🛠",
+    "Other": "✦",
+    "Salary": "🛠",
     "Allowance": "💵",
-    "Negosyo": "🏪",
-    "Regalo": "🎁",
-    "Utang": "🤝", 
+    "Business": "🏪",
+    "Gift": "🎁",
+    "Debt": "🤝", 
 };
 
 function genId() {
@@ -2217,7 +2217,7 @@ transactions = transactions
     .map(t => ({ ...t, amount: Number(t.amount) }));
 
 // v8: ang mga lumang record na may income na sa Transactions ay
-// ituturing na natanggap na; ang iba ay "hindi pa".
+// ituturing na natanggap na; ang iba ay "not yet".
 (function migrateWorkPaid() {
 
     jobsData.list.forEach(job => {
@@ -2261,6 +2261,14 @@ if (!budgets || typeof budgets !== "object" || Array.isArray(budgets)) {
     budgets = {};
 }
 
+
+
+// Isalin ang mga lumang category para hindi mawala sa bilang
+const OLD_CATEGORIES = {'Pagkain': 'Food', 'Pamasahe': 'Fare', 'Kalusugan': 'Health', 'Gamit': 'Items', 'Libangan': 'Leisure', 'Utang': 'Debt', 'Iba pa': 'Other', 'Sahod': 'Salary', 'Negosyo': 'Business', 'Regalo': 'Gift'};
+transactions.forEach(t => { if (OLD_CATEGORIES[t.category]) t.category = OLD_CATEGORIES[t.category]; });
+Object.keys(OLD_CATEGORIES).forEach(k => {
+    if (k in budgets) { budgets[OLD_CATEGORIES[k]] = budgets[k]; delete budgets[k]; }
+});
 
 // ---------- Calculations ----------
 
@@ -2323,7 +2331,7 @@ function hasEnoughBalance(walletId, amount, skipId) {
     if (amount <= available + 0.0001) return true;
 
     showToast(
-        `Insufficient balance · ${walletName(walletId)} ay may ${money(available)} lang`
+        `Insufficient balance · ${walletName(walletId)} only has ${money(available)}`
     );
 
     return false;
@@ -2424,14 +2432,14 @@ function budgetWarning(category, key) {
 
     if (spent > limit) {
 
-        return `⚠ Lampas na sa budget ng ${category}: ` +
+        return `⚠ Over budget for ${category}: ` +
             `${money(spent)} / ${money(limit)}`;
 
     }
 
     if (spent >= limit * 0.8) {
 
-        return `⚠ Malapit na sa budget ng ${category}: ` +
+        return `⚠ Close to the budget for ${category}: ` +
             `${money(spent)} / ${money(limit)}`;
 
     }
@@ -2501,7 +2509,7 @@ function syncWorkGas(dateKey, jobId) {
 
     const note = record.site
         ? "Gas · " + record.site
-        : (jobId === MAIN_JOB ? "Gas papunta sa trabaho" : "Gas · " + job.name);
+        : (jobId === MAIN_JOB ? "Gas to work" : "Gas · " + job.name);
 
     if (idx >= 0) {
 
@@ -2588,7 +2596,7 @@ function syncWorkTransaction(dateKey, jobId) {
             id: genId(),
             type: "income",
             amount: pay,
-            category: "Sahod",
+            category: "Salary",
             wallet: walletId,
             date: dateKey,
             note: record.site || job.name,
@@ -2722,7 +2730,7 @@ function openSheet(cfg) {
 
     if (cfg.onDelete) {
 
-        const del = makeEl("button", "ghost-btn danger-btn", "Burahin");
+        const del = makeEl("button", "ghost-btn danger-btn", "Delete");
 
         del.type = "button";
 
@@ -2797,14 +2805,14 @@ function txTemplate() {
 
                 <div class="stats-top">
                     <div>
-                        <small>NET NGAYONG BUWAN</small>
+                        <small>NET THIS MONTH</small>
                         <h3 data-el="net">₱0</h3>
-                        <p data-el="netSub">Kita ₱0 · Gastos ₱0</p>
+                        <p data-el="netSub">Income ₱0 · Expenses ₱0</p>
                     </div>
                     <div class="stats-icon">₱</div>
                 </div>
 
-                <p class="cat-title">SAAN NAPUPUNTA ANG PERA</p>
+                <p class="cat-title">WHERE THE MONEY GOES</p>
 
                 <div class="cat-list" data-el="breakdown"></div>
             </div>
@@ -2821,13 +2829,13 @@ function txTemplate() {
             <div class="calendar-card">
                 <div class="entry flush">
                     <div class="toggle-row">
-                        <button type="button" class="toggle-btn exp-btn" data-el="btnExpense">− Gastos</button>
-                        <button type="button" class="toggle-btn inc-btn" data-el="btnIncome">+ Kita</button>
+                        <button type="button" class="toggle-btn exp-btn" data-el="btnExpense">− Expense</button>
+                        <button type="button" class="toggle-btn inc-btn" data-el="btnIncome">+ Income</button>
                     </div>
 
                     <input class="field" type="number" data-el="amount"
                         inputmode="decimal" min="0" step="any"
-                        placeholder="Halaga (₱)">
+                        placeholder="Amount (₱)">
 
                     <select class="field" data-el="category"></select>
 
@@ -2844,7 +2852,7 @@ function txTemplate() {
                     </div>
 
                     <button type="button" class="ghost-btn danger-btn wide-btn"
-                        data-el="remove" style="display:none">Burahin ang record</button>
+                        data-el="remove" style="display:none">Delete record</button>
                 </div>
             </div>
         </section>
@@ -2894,7 +2902,7 @@ function balanceTemplate() {
             <div class="stats-card">
                 <div class="stats-top">
                     <div>
-                        <small>KABUUANG BALANCE</small>
+                        <small>TOTAL BALANCE</small>
                         <h3 data-el="total">₱0</h3>
                         <p data-el="totalSub"></p>
                     </div>
@@ -2904,12 +2912,12 @@ function balanceTemplate() {
                 <div class="weekly-chart" data-el="flow"></div>
 
                 <div class="flow-legend">
-                    <span><i class="lg-in"></i> Kita</span>
-                    <span><i class="lg-out"></i> Gastos</span>
+                    <span><i class="lg-in"></i> Income</span>
+                    <span><i class="lg-out"></i> Expenses</span>
                 </div>
 
                 <div class="stats-bottom">
-                    <span>Huling 7 araw</span>
+                    <span>Last 7 days</span>
                     <strong data-el="flowSum">₱0</strong>
                 </div>
             </div>
@@ -2918,7 +2926,7 @@ function balanceTemplate() {
         <section class="calendar-section">
             <div class="section-heading">
                 <div>
-                    <p class="eyebrow">MGA WALLET</p>
+                    <p class="eyebrow">WALLETS</p>
                     <h2>Wallets</h2>
                 </div>
             </div>
@@ -3067,7 +3075,7 @@ function renderTxSummary() {
     netEl.className = net > 0 ? "pos" : net < 0 ? "neg" : "";
 
     tEl("netSub").textContent =
-        `Kita ${money(s.income)} · Gastos ${money(s.expense)}`;
+        `Income ${money(s.income)} · Expenses ${money(s.expense)}`;
 
     const box = tEl("breakdown");
 
@@ -3090,7 +3098,7 @@ function renderTxSummary() {
         box.appendChild(makeEl(
             "p",
             "cat-empty",
-            "Wala pang gastos ngayong buwan."
+            "No expenses this month yet."
         ));
 
         return;
@@ -3252,7 +3260,7 @@ function saveTx() {
 
     if (!Number.isFinite(amount) || amount <= 0) {
 
-        showToast("Ilagay ang halaga");
+        showToast("Enter an amount");
 
         return;
     }
@@ -3261,14 +3269,14 @@ function saveTx() {
 
     if (!isDateKey(date)) {
 
-        showToast("Pumili ng petsa");
+        showToast("Choose a date");
 
         return;
     }
 
     if (date > today) {
 
-        showToast("Hindi pwede ang petsang hindi pa dumarating");
+        showToast("Future dates aren't allowed");
 
         return;
     }
@@ -3277,7 +3285,7 @@ function saveTx() {
 
     if (!walletById(walletId)) {
 
-        showToast("Pumili ng wallet");
+        showToast("Choose a wallet");
 
         return;
     }
@@ -3335,7 +3343,7 @@ function saveTx() {
 
     renderRecords();
 
-    showToast(warning || "Na-save ✓");
+    showToast(warning || "Saved ✓");
 
 }
 
@@ -3343,7 +3351,7 @@ function removeEditingTx() {
 
     if (!editingTx) return;
 
-    if (!confirm("Burahin ang record na ito?")) return;
+    if (!confirm("Delete this record?")) return;
 
     transactions = transactions.filter(t => t.id !== editingTx);
 
@@ -3355,7 +3363,7 @@ function removeEditingTx() {
 
     renderRecords();
 
-    showToast("Na-burahin ang record");
+    showToast("Record deleted");
 
 }
 
@@ -3388,8 +3396,8 @@ function renderBudgets() {
         box.appendChild(makeEl(
             "p",
             "cat-empty",
-            "Wala pang budget. Pindutin ang ＋ Budget para magtakda ng " +
-            "buwanang limit sa isang category."
+            "No budget yet. Tap ＋ Budget to set a " +
+            "monthly limit for a category."
         ));
 
         return;
@@ -3437,8 +3445,8 @@ function renderBudgets() {
             "p",
             "budget-foot",
             item.ratio > 1
-                ? `Lampas ng ${money(item.spent - item.limit)}`
-                : `Natitira ${money(item.limit - item.spent)}`
+                ? `Over by ${money(item.spent - item.limit)}`
+                : `Remaining ${money(item.limit - item.spent)}`
         ));
 
         row.addEventListener("click", () => openBudgetSheet(item.category));
@@ -3469,13 +3477,13 @@ function openBudgetSheet(category) {
             },
             {
                 key: "limit",
-                label: "Limit kada buwan (₱)",
+                label: "Monthly limit (₱)",
                 type: "number",
                 value: budgets[selected] || "",
                 placeholder: "Hal. 3000"
             }
         ],
-        note: "Blangko o 0 ang limit = tatanggalin ang budget ng category na iyon.",
+        note: "Blank or 0 removes this category’s budget.",
         onSubmit(values) {
 
             const limit = round2(Number(values.limit));
@@ -3494,7 +3502,7 @@ function openBudgetSheet(category) {
 
             renderBudgets();
 
-            showToast("Na-save ang budget ✓");
+            showToast("Budget saved ✓");
 
         },
         onDelete: category && budgets[category] > 0
@@ -3506,7 +3514,7 @@ function openBudgetSheet(category) {
 
                 renderBudgets();
 
-                showToast("Na-tanggal ang budget");
+                showToast("Budget removed");
 
             }
             : null
@@ -3594,7 +3602,7 @@ function renderTxList() {
         list.appendChild(makeEl(
             "div",
             "work-empty",
-            "Wala pang transactions sa buwan na ito."
+            "No transactions this month yet."
         ));
 
         return;
@@ -3630,9 +3638,9 @@ function buildFilters() {
     const box = tEl("filters");
 
     [
-        ["all", "Lahat"],
-        ["income", "Kita"],
-        ["expense", "Gastos"],
+        ["all", "All"],
+        ["income", "Income"],
+        ["expense", "Expenses"],
         ["transfer", "Transfer"]
     ].forEach(([value, label]) => {
 
@@ -3678,7 +3686,7 @@ function renderBalance() {
     const s = sumTx(txOfMonth(monthKeyOf(new Date())));
 
     bEl("totalSub").textContent =
-        `Ngayong buwan: Kita ${money(s.income)} · Gastos ${money(s.expense)}`;
+        `This month: Income ${money(s.income)} · Expenses ${money(s.expense)}`;
 
     const days = lastDays(7);
 
@@ -3739,12 +3747,12 @@ function openWalletSheet(existing) {
     const w = existing || null;
 
     openSheet({
-        title: w ? "Edit Wallet" : "Bagong Wallet",
+        title: w ? "Edit Wallet" : "New Wallet",
         submitLabel: "Save",
         fields: [
             {
                 key: "name",
-                label: "Pangalan",
+                label: "Name",
                 type: "text",
                 value: w ? w.name : "",
                 placeholder: "Hal. GCash, Bank, Ipon",
@@ -3758,15 +3766,15 @@ function openWalletSheet(existing) {
                 placeholder: "0"
             }
         ],
-        note: "Ang panimulang balance ay ang laman ng wallet bago ka " +
-            "nagsimulang mag-record dito.",
+        note: "The opening balance is what the wallet held before you " +
+            "started recording here.",
         onSubmit(values) {
 
             const name = values.name.trim();
 
             if (!name) {
 
-                showToast("Ilagay ang pangalan ng wallet");
+                showToast("Enter a wallet name");
 
                 return false;
             }
@@ -3778,7 +3786,7 @@ function openWalletSheet(existing) {
 
             if (duplicate) {
 
-                showToast("May wallet na may ganyang pangalan");
+                showToast("A wallet with that name exists");
 
                 return false;
             }
@@ -3803,7 +3811,7 @@ function openWalletSheet(existing) {
 
             renderRecords();
 
-            showToast("Na-save ang wallet ✓");
+            showToast("Wallet saved ✓");
 
         },
         onDelete: w
@@ -3811,19 +3819,19 @@ function openWalletSheet(existing) {
 
                 if (wallets.length <= 1) {
 
-                    showToast("Kailangan ng kahit isang wallet");
+                    showToast("You need at least one wallet");
 
                     return false;
                 }
 
                 if (transactions.some(t => t.wallet === w.id || t.toWallet === w.id)) {
 
-                    showToast("May transactions pa ang wallet na ito");
+                    showToast("This wallet still has transactions");
 
                     return false;
                 }
 
-                if (!confirm(`Burahin ang wallet na "${w.name}"?`)) return false;
+                if (!confirm(`Delete wallet "${w.name}"?`)) return false;
 
                 wallets = wallets.filter(x => x.id !== w.id);
 
@@ -3839,7 +3847,7 @@ function openWalletSheet(existing) {
 
                 renderMoney();
 
-                showToast("Na-burahin ang wallet");
+                showToast("Wallet deleted");
 
             }
             : null
@@ -3851,7 +3859,7 @@ function openTransferSheet(existing) {
 
     if (wallets.length < 2) {
 
-        showToast("Kailangan ng dalawang wallet para mag-transfer");
+        showToast("You need two wallets to transfer");
 
         return;
     }
@@ -3879,21 +3887,21 @@ function openTransferSheet(existing) {
         fields: [
             {
                 key: "from",
-                label: "Mula sa",
+                label: "From",
                 type: "select",
                 options,
                 value: t ? t.wallet : options[0].value
             },
             {
                 key: "to",
-                label: "Papunta sa",
+                label: "To",
                 type: "select",
                 options,
                 value: t ? t.toWallet : options[1].value
             },
             {
                 key: "amount",
-                label: "Halaga (₱)",
+                label: "Amount (₱)",
                 type: "number",
                 value: t ? t.amount : "",
                 placeholder: "0"
@@ -3907,7 +3915,7 @@ function openTransferSheet(existing) {
             },
             {
                 key: "date",
-                label: "Petsa",
+                label: "Date",
                 type: "date",
                 value: t ? t.date : today,
                 max: today
@@ -3926,7 +3934,7 @@ function openTransferSheet(existing) {
 
             if (!(amount > 0)) {
 
-                showToast("Ilagay ang halaga");
+                showToast("Enter an amount");
 
                 return false;
             }
@@ -3935,21 +3943,21 @@ function openTransferSheet(existing) {
 
             if (fee < 0) {
 
-                showToast("Mali ang fee");
+                showToast("Invalid fee");
 
                 return false;
             }
 
             if (values.from === values.to) {
 
-                showToast("Magkaibang wallet ang piliin");
+                showToast("Choose two different wallets");
 
                 return false;
             }
 
             if (!isDateKey(values.date) || values.date > today) {
 
-                showToast("Mali ang petsa");
+                showToast("Invalid date");
 
                 return false;
             }
@@ -4010,13 +4018,13 @@ function openTransferSheet(existing) {
 
             renderRecords();
 
-            showToast("Na-transfer ✓");
+            showToast("Transferred ✓");
 
         },
         onDelete: t
             ? () => {
 
-                if (!confirm("Burahin ang transfer na ito?")) return false;
+                if (!confirm("Delete this transfer?")) return false;
 
                 transactions = transactions.filter(x =>
                     x.id !== t.id && !(oldFee && x.id === oldFee.id)
@@ -4028,7 +4036,7 @@ function openTransferSheet(existing) {
 
                 renderRecords();
 
-                showToast("Na-burahin ang transfer");
+                showToast("Transfer deleted");
 
             }
             : null
@@ -4142,7 +4150,7 @@ function recordsTemplate() {
                 <div class="calendar-grid" data-el="calendarGrid"></div>
 
                 <p class="rec-note">
-                    Apat na tuldok bawat araw, kaliwa → kanan:
+                    Four dots per day, left → right:
                     Habits · Vitamins · Work · Money.<br>
                     Green = complete · Pula = partial · Dilaw = nagtrabaho ·
                     Abo = off · Asul = may money record.
@@ -4372,7 +4380,7 @@ function renderRecordsDetail() {
         "p",
         "",
         "Money: " + (moneyCount
-            ? `Kita ${money(moneyDay.income)} · Gastos ${money(moneyDay.expense)} ` +
+            ? `Income ${money(moneyDay.income)} · Expenses ${money(moneyDay.expense)} ` +
               `(${moneyCount} ${moneyCount === 1 ? "record" : "records"})`
             : "No record")
     ));
@@ -4514,7 +4522,7 @@ function renderRecordsStats() {
 
     rEl("mVal").textContent = moneySigned(moneyIn - moneyOut);
 
-    rEl("mSub").textContent = `Kita ${money(moneyIn)} · Gastos ${money(moneyOut)}`;
+    rEl("mSub").textContent = `Income ${money(moneyIn)} · Expenses ${money(moneyOut)}`;
 
     renderDualBars(rEl("mChart"), moneyDays, recordsDate, key => {
 
@@ -4651,7 +4659,7 @@ function debtWalletOptions() {
 
     const options = wallets.map(w => ({ value: w.id, label: w.name }));
 
-    options.push({ value: "none", label: "Huwag i-record sa wallet" });
+    options.push({ value: "none", label: "Don't record in wallet" });
 
     return options;
 
@@ -4703,7 +4711,7 @@ function debtTxUpsert(debt, payId, amount, date, walletId, note) {
     const record = {
         type: incoming ? "income" : "expense",
         amount: round2(amount),
-        category: "Utang",
+        category: "Debt",
         wallet: walletId,
         date,
         note,
@@ -4733,12 +4741,12 @@ function debtNote(debt, isPayment) {
 
     if (debt.dir === "owe") {
 
-        return isPayment ? `Bayad kay ${who}` : `Utang kay ${who}` +
+        return isPayment ? `Payment to ${who}` : `Borrowed from ${who}` +
             (debt.note ? " · " + debt.note : "");
 
     }
 
-    return isPayment ? `Bayad ni ${who}` : `Pinautang kay ${who}` +
+    return isPayment ? `Payment from ${who}` : `Lent to ${who}` +
         (debt.note ? " · " + debt.note : "");
 
 }
@@ -4764,16 +4772,16 @@ function debtTemplate() {
             <div class="section-heading">
                 <div>
                     <p class="eyebrow">MONEY</p>
-                    <h2>Utang</h2>
+                    <h2>Debt</h2>
                 </div>
             </div>
 
             <div class="stats-card">
                 <div class="stats-top">
                     <div>
-                        <small>UTANG KO PA</small>
+                        <small>I STILL OWE</small>
                         <h3 data-el="owe">₱0</h3>
-                        <p data-el="sub">May utang sa akin ₱0</p>
+                        <p data-el="sub">Owed to me ₱0</p>
                     </div>
                     <div class="stats-icon">🤝</div>
                 </div>
@@ -4786,17 +4794,17 @@ function debtTemplate() {
             <div class="section-heading">
                 <div>
                     <p class="eyebrow">LISTAHAN</p>
-                    <h2>Mga Utang</h2>
+                    <h2>Debts</h2>
                 </div>
-                <button type="button" class="chip-btn" data-el="addDebt">＋ Utang</button>
+                <button type="button" class="chip-btn" data-el="addDebt">＋ Debt</button>
             </div>
 
             <div data-el="list"></div>
 
             <p class="rec-note">
-                Pindutin ang "Bayad" kapag nagbayad ka na (o nagbayad sa iyo).
-                Pindutin ang isang bayad para burahin ito. Kung ibinawas sa
-                sahod ang bayad, piliin ang "Huwag i-record sa wallet".
+                Tap \"Pay\" when you pay (or get paid).
+                Tap a payment to delete it. If the payment was deducted
+                from your pay, choose "Don't record in wallet".
             </p>
         </section>
     `;
@@ -4819,7 +4827,7 @@ function renderDebts() {
 
     dEl("owe").textContent = money(totals.owe);
 
-    dEl("sub").textContent = `May utang sa akin ${money(totals.lent)}`;
+    dEl("sub").textContent = `Owed to me ${money(totals.lent)}`;
 
     const deduct = deductFromPayTotal();
 
@@ -4829,7 +4837,7 @@ function renderDebts() {
 
         box.style.display = "";
 
-        box.textContent = `Ibabawas sa sahod: ${money(deduct)}`;
+        box.textContent = `To deduct from pay: ${money(deduct)}`;
 
     } else {
 
@@ -4846,11 +4854,11 @@ function renderDebts() {
         const empty = makeEl("div", "empty-state");
 
         empty.appendChild(makeEl("span", "", "🤝"));
-        empty.appendChild(makeEl("p", "", "Wala pang utang"));
+        empty.appendChild(makeEl("p", "", "No debts yet"));
         empty.appendChild(makeEl(
             "small",
             "",
-            "Pindutin ang ＋ Utang para magdagdag."
+            "Tap ＋ Debt to add one."
         ));
 
         list.appendChild(empty);
@@ -4888,7 +4896,7 @@ function renderDebts() {
 
         if (d.deduct && left > 0) {
 
-            person.appendChild(makeEl("span", "debt-tag", "bawas sa sahod"));
+            person.appendChild(makeEl("span", "debt-tag", "deducted from pay"));
 
         }
 
@@ -4897,7 +4905,7 @@ function renderDebts() {
         info.appendChild(makeEl(
             "div",
             "debt-sub",
-            (d.dir === "owe" ? "Utang ko" : "Utang sa akin") +
+            (d.dir === "owe" ? "I owe" : "Owed to me") +
                 " · " + parseDate(d.date).toLocaleDateString(
                     "en-US",
                     { month: "short", day: "numeric" }
@@ -4910,7 +4918,7 @@ function renderDebts() {
         top.appendChild(makeEl(
             "div",
             "debt-left " + d.dir,
-            left === 0 ? "✅ Bayad na" : money(left)
+            left === 0 ? "✅ Paid" : money(left)
         ));
 
         card.appendChild(top);
@@ -4928,7 +4936,7 @@ function renderDebts() {
         card.appendChild(makeEl(
             "div",
             "debt-sub",
-            `Nabayaran ${money(paid)} ng ${money(d.amount)}`
+            `Paid ${money(paid)} of ${money(d.amount)}`
         ));
 
         d.payments
@@ -4941,7 +4949,7 @@ function renderDebts() {
                 row.appendChild(makeEl(
                     "span",
                     "",
-                    "Bayad · " + parseDate(x.date).toLocaleDateString(
+                    "Payment · " + parseDate(x.date).toLocaleDateString(
                         "en-US",
                         { month: "short", day: "numeric" }
                     )
@@ -4951,7 +4959,7 @@ function renderDebts() {
 
                 row.addEventListener("click", () => {
 
-                    if (!confirm(`Burahin ang bayad na ${money(x.amount)}?`)) return;
+                    if (!confirm(`Delete payment of ${money(x.amount)}?`)) return;
 
                     d.payments = d.payments.filter(y => y.id !== x.id);
 
@@ -4961,7 +4969,7 @@ function renderDebts() {
 
                     refreshAfterDebt();
 
-                    showToast("Na-burahin ang bayad");
+                    showToast("Payment deleted");
 
                 });
 
@@ -4976,7 +4984,7 @@ function renderDebts() {
             const payBtn = makeEl(
                 "button",
                 "chip-btn",
-                d.dir === "owe" ? "💸 Bayad" : "💰 Natanggap"
+                d.dir === "owe" ? "💸 Pay" : "💰 Natanggap"
             );
 
             payBtn.type = "button";
@@ -5016,7 +5024,7 @@ function openDebtSheet(existing) {
         : (wallets[0] ? wallets[0].id : "none");
 
     openSheet({
-        title: d ? "Edit Utang" : "Bagong Utang",
+        title: d ? "Edit Debt" : "New Debt",
         submitLabel: "Save",
         fields: [
             {
@@ -5024,8 +5032,8 @@ function openDebtSheet(existing) {
                 label: "Uri",
                 type: "select",
                 options: [
-                    { value: "owe", label: "Ako ang may utang (hiniram ko)" },
-                    { value: "lent", label: "May utang sa akin (pinautang ko)" }
+                    { value: "owe", label: "I owe (I borrowed)" },
+                    { value: "lent", label: "Owes me (I lent)" }
                 ],
                 value: d ? d.dir : "owe"
             },
@@ -5039,20 +5047,20 @@ function openDebtSheet(existing) {
             },
             {
                 key: "amount",
-                label: "Halaga (₱)",
+                label: "Amount (₱)",
                 type: "number",
                 value: d ? d.amount : "",
                 placeholder: "0"
             },
             {
                 key: "date",
-                label: "Petsa",
+                label: "Date",
                 type: "date",
                 value: d ? d.date : today
             },
             {
                 key: "note",
-                label: "Para saan (optional)",
+                label: "What for (optional)",
                 type: "text",
                 value: d ? d.note : "",
                 placeholder: "Hal. Pang-gas",
@@ -5060,25 +5068,25 @@ function openDebtSheet(existing) {
             },
             {
                 key: "wallet",
-                label: "Wallet (saan pumasok/lumabas ang pera)",
+                label: "Wallet (where the money moved)",
                 type: "select",
                 options: debtWalletOptions(),
                 value: walletValue
             },
             {
                 key: "deduct",
-                label: "Ibabawas sa sahod? (para sa bali sa foreman)",
+                label: "Deduct from pay? (foreman advance)",
                 type: "select",
                 options: [
-                    { value: "no", label: "Hindi" },
-                    { value: "yes", label: "Oo, ibabawas sa sahod" }
+                    { value: "no", label: "No" },
+                    { value: "yes", label: "Yes, deduct from pay" }
                 ],
                 value: d && d.deduct ? "yes" : "no"
             }
         ],
-        note: "Hiniram: papasok ang pera sa wallet. Pinautang: lalabas. " +
-            "Kung nailagay mo na ang pera sa Transactions, piliin ang " +
-            "\"Huwag i-record sa wallet\" para hindi madoble.",
+        note: "Borrowed: money goes into the wallet. Lent: money goes out. " +
+            "If it’s already in Transactions, choose " +
+            "\"Don't record in wallet\" to avoid doubles.",
         onSubmit(values) {
 
             const person = values.person.trim();
@@ -5087,28 +5095,28 @@ function openDebtSheet(existing) {
 
             if (!person) {
 
-                showToast("Ilagay kung kanino");
+                showToast("Enter the person's name");
 
                 return false;
             }
 
             if (!(amount > 0)) {
 
-                showToast("Ilagay ang halaga");
+                showToast("Enter an amount");
 
                 return false;
             }
 
             if (!isDateKey(values.date)) {
 
-                showToast("Ilagay ang petsa");
+                showToast("Enter a date");
 
                 return false;
             }
 
             if (d && amount < debtPaid(d)) {
 
-                showToast("Mas mababa sa nabayaran na");
+                showToast("Lower than the amount already paid");
 
                 return false;
             }
@@ -5184,15 +5192,15 @@ function openDebtSheet(existing) {
 
             refreshAfterDebt();
 
-            showToast("Na-save ang utang ✓");
+            showToast("Debt saved ✓");
 
         },
         onDelete: d
             ? () => {
 
                 if (!confirm(
-                    `Burahin ang utang kay ${d.person}? Mabubura rin ang ` +
-                    "mga transaction na naka-link dito."
+                    `Delete the debt with ${d.person}? Linked ` +
+                    "transactions will also be deleted."
                 )) {
                     return false;
                 }
@@ -5209,7 +5217,7 @@ function openDebtSheet(existing) {
 
                 refreshAfterDebt();
 
-                showToast("Na-burahin ang utang");
+                showToast("Debt deleted");
 
             }
             : null
@@ -5223,20 +5231,20 @@ function openDebtPaySheet(d) {
 
     openSheet({
         title: d.dir === "owe"
-            ? "Bayad kay " + d.person
+            ? "Payment to " + d.person
             : "Natanggap kay " + d.person,
         submitLabel: "Save",
         fields: [
             {
                 key: "amount",
-                label: "Halaga (₱)",
+                label: "Amount (₱)",
                 type: "number",
                 value: left,
                 placeholder: "0"
             },
             {
                 key: "date",
-                label: "Petsa",
+                label: "Date",
                 type: "date",
                 value: today
             },
@@ -5250,29 +5258,29 @@ function openDebtPaySheet(d) {
                     : (wallets[0] ? wallets[0].id : "none")
             }
         ],
-        note: `Natitira ${money(left)}. Kung ibinawas sa sahod ang bayad, ` +
-            "piliin ang \"Huwag i-record sa wallet\".",
+        note: `Remaining ${money(left)}. If it was deducted from your pay, ` +
+            "choose \"Don't record in wallet\".",
         onSubmit(values) {
 
             const amount = round2(values.amount);
 
             if (!(amount > 0)) {
 
-                showToast("Ilagay ang halaga");
+                showToast("Enter an amount");
 
                 return false;
             }
 
             if (amount > left) {
 
-                showToast("Sobra sa natitira (" + money(left) + ")");
+                showToast("More than what’s left (" + money(left) + ")");
 
                 return false;
             }
 
             if (!isDateKey(values.date)) {
 
-                showToast("Ilagay ang petsa");
+                showToast("Enter a date");
 
                 return false;
             }
@@ -5302,7 +5310,7 @@ function openDebtPaySheet(d) {
 
             refreshAfterDebt();
 
-            showToast("Na-save ang bayad ✓");
+            showToast("Payment saved ✓");
 
         }
     });
@@ -5366,7 +5374,7 @@ function fmtDayLabel(key) {
         { weekday: "short", month: "short", day: "numeric" }
     );
 
-    return key === today ? "Ngayon · " + label : label;
+    return key === today ? "Today · " + label : label;
 
 }
 
@@ -5488,9 +5496,9 @@ function dayNavHTML() {
 
     return `
         <div class="day-nav">
-            <button type="button" class="day-btn" data-el="prev" aria-label="Nakaraang araw">‹</button>
+            <button type="button" class="day-btn" data-el="prev" aria-label="Previous day">‹</button>
             <strong data-el="dayLabel"></strong>
-            <button type="button" class="day-btn" data-el="next" aria-label="Susunod na araw">›</button>
+            <button type="button" class="day-btn" data-el="next" aria-label="Next day">›</button>
         </div>
     `;
 
@@ -5501,41 +5509,41 @@ function dayNavHTML() {
 function openFitGoalSheet() {
 
     openSheet({
-        title: "Mga Target",
+        title: "Targets",
         submitLabel: "Save",
         fields: [
             {
                 key: "calories",
-                label: "Target calories kada araw (kcal)",
+                label: "Daily calorie target (kcal)",
                 type: "number",
                 value: fitness.goal.calories || "",
                 placeholder: "Hal. 2800"
             },
             {
                 key: "protein",
-                label: "Target protein kada araw (g)",
+                label: "Daily protein target (g)",
                 type: "number",
                 value: fitness.goal.protein || "",
                 placeholder: "Hal. 120"
             },
             {
                 key: "water",
-                label: "Target tubig kada araw (ml, 1 litro = 1000)",
+                label: "Daily water target (ml, 1 liter = 1000)",
                 type: "number",
                 value: fitness.goal.water || "",
                 placeholder: "Hal. 2500"
             },
             {
                 key: "weight",
-                label: "Target timbang (kg)",
+                label: "Target weight (kg)",
                 type: "number",
                 value: fitness.goal.weight || "",
                 placeholder: "Hal. 65"
             }
         ],
-        note: "Para sa pagpapalaki ng katawan, kailangan mong kumain nang " +
-            "higit sa nasusunog mo. Mag-ayos ng target na kaya mong " +
-            "gawin araw-araw. Kung hindi sigurado, magtanong sa doktor o " +
+        note: "To build muscle you need to eat more than " +
+            "you burn. Set a target you can keep up " +
+            "every day. If unsure, ask a doctor or " +
             "nutritionist.",
         onSubmit(values) {
 
@@ -5550,7 +5558,7 @@ function openFitGoalSheet() {
 
             renderFitness();
 
-            showToast("Na-save ang target ✓");
+            showToast("Target saved ✓");
 
         }
     });
@@ -5592,32 +5600,32 @@ const calPanel = fitPanel("calories", `
     <section class="stats-section">
         <div class="section-heading">
             <div>
-                <p class="eyebrow">MGA KINAIN</p>
+                <p class="eyebrow">WHAT YOU ATE</p>
                 <h2>Listahan</h2>
             </div>
             <div style="display:flex;gap:8px">
                 <button type="button" class="chip-btn" data-el="scanFood" style="background:var(--red);color:#fff;border-color:var(--red)">📷 Scan</button>
-                <button type="button" class="chip-btn" data-el="addFood">＋ Pagkain</button>
+                <button type="button" class="chip-btn" data-el="addFood">＋ Food</button>
             </div>
         </div>
 
         <div class="stats-card" data-el="list"></div>
 
-        <p class="eyebrow fit-eyebrow">MABILIS NA IDAGDAG</p>
+        <p class="eyebrow fit-eyebrow">QUICK ADD</p>
 
         <div class="job-bar" data-el="foods"></div>
 
         <p class="rec-note">
-            Tantiya lang ang calories at protein ng mga nasa listahan.
-            Pindutin ang pagkain para pumili kung ilan, at pindutin ang
-            nakalista para burahin ito.
+            Calories and protein in the list are only estimates.
+            Tap a food to choose how many, and tap a
+            logged entry to delete it.
         </p>
     </section>
 
     <section class="work-stats money-stats">
         <div class="section-heading">
             <div>
-                <p class="eyebrow">7 ARAW</p>
+                <p class="eyebrow">7 DAYS</p>
                 <h2>Calories chart</h2>
             </div>
         </div>
@@ -5640,7 +5648,7 @@ function foodList() {
             .filter(f => f && typeof f.id === "string" && Number(f.kcal) > 0)
             .map(f => ({
                 id: f.id,
-                name: String(f.name || "Pagkain").slice(0, 30),
+                name: String(f.name || "Food").slice(0, 30),
                 unit: String(f.unit || "1 serving").slice(0, 30),
                 kcal: Number(f.kcal),
                 protein: Number(f.protein) || 0,
@@ -5669,12 +5677,12 @@ function renderCalories() {
         const diff = goal - totals.kcal;
 
         cEl("kcalSub").textContent = diff >= 0
-            ? `Target ${fmtNum(goal)} · kulang pa ${fmtNum(diff)}`
-            : `Target ${fmtNum(goal)} · lampas ${fmtNum(-diff)}`;
+            ? `Target ${fmtNum(goal)} · ${fmtNum(diff)} to go`
+            : `Target ${fmtNum(goal)} · over by ${fmtNum(-diff)}`;
 
     } else {
 
-        cEl("kcalSub").textContent = "Pindutin ang 🎯 Target para maglagay ng target";
+        cEl("kcalSub").textContent = "Tap 🎯 Target to set a target";
 
     }
 
@@ -5699,7 +5707,7 @@ function renderCalories() {
 
     if (meals.length === 0) {
 
-        list.appendChild(makeEl("p", "work-detail", "Wala pang naitalang kinain sa araw na ito."));
+        list.appendChild(makeEl("p", "work-detail", "Nothing eaten logged for this day."));
 
     }
 
@@ -5718,7 +5726,7 @@ function renderCalories() {
         left.appendChild(makeEl(
             "div",
             "fit-sub",
-            Number(m.protein) > 0 ? fmtNum(m.protein) + " g protein" : "walang protein na naitala"
+            Number(m.protein) > 0 ? fmtNum(m.protein) + " g protein" : "no protein logged"
         ));
 
         row.appendChild(left);
@@ -5727,7 +5735,7 @@ function renderCalories() {
 
         row.addEventListener("click", () => {
 
-            if (!confirm(`Burahin ang "${m.name}"?`)) return;
+            if (!confirm(`Delete \"${m.name}\"?`)) return;
 
             fitness.meals[calDay] = mealsOf(calDay).filter(x => x.id !== m.id);
 
@@ -5737,7 +5745,7 @@ function renderCalories() {
 
             renderFitness();
 
-            showToast("Na-burahin");
+            showToast("Deleted");
 
         });
 
@@ -5796,8 +5804,8 @@ function renderCalories() {
     const logged = kcals.filter(k => k > 0);
 
     cEl("avg").textContent = logged.length
-        ? `Average: ${fmtNum(logged.reduce((a, b) => a + b, 0) / logged.length)} kcal/araw ` +
-          `(${logged.length} araw na may tala)`
+        ? `Average: ${fmtNum(logged.reduce((a, b) => a + b, 0) / logged.length)} kcal/day ` +
+          `(${logged.length} days logged)`
         : "";
 
 }
@@ -5806,7 +5814,7 @@ function openFoodSheet(food) {
 
     openSheet({
         title: `${food.name} (${food.unit})`,
-        submitLabel: "Idagdag",
+        submitLabel: "Add",
         fields: [
             {
                 key: "qty",
@@ -5816,15 +5824,15 @@ function openFoodSheet(food) {
                 placeholder: "1"
             }
         ],
-        note: `${fmtNum(food.kcal)} kcal at ${fmtNum(food.protein)} g protein ` +
-            "bawat isa (tantiya lang).",
+        note: `${fmtNum(food.kcal)} kcal and ${fmtNum(food.protein)} g protein ` +
+            "each (estimate only).",
         onSubmit(values) {
 
             const qty = Number(values.qty);
 
             if (!(qty > 0) || qty > 50) {
 
-                showToast("Ilagay kung ilan (1–50)");
+                showToast("Enter how many (1–50)");
 
                 return false;
             }
@@ -5849,7 +5857,7 @@ function openFoodSheet(food) {
         onDelete: food.custom
             ? () => {
 
-                if (!confirm(`Burahin ang "${food.name}" sa listahan? Hindi mabubura ang mga naitala na.`)) {
+                if (!confirm(`Delete \"${food.name}\" from the list? Logged entries stay.`)) {
                     return false;
                 }
 
@@ -5859,7 +5867,7 @@ function openFoodSheet(food) {
 
                 renderFitness();
 
-                showToast("Na-burahin sa listahan");
+                showToast("Removed from list");
 
             }
             : null
@@ -5870,12 +5878,12 @@ function openFoodSheet(food) {
 function openCustomFoodSheet() {
 
     openSheet({
-        title: "Sariling Pagkain",
-        submitLabel: "Idagdag",
+        title: "Custom Food",
+        submitLabel: "Add",
         fields: [
             {
                 key: "name",
-                label: "Pangalan ng pagkain",
+                label: "Food name",
                 type: "text",
                 placeholder: "Hal. Tinola",
                 maxLength: 30
@@ -5894,16 +5902,16 @@ function openCustomFoodSheet() {
             },
             {
                 key: "save",
-                label: "Isama sa mabilis na listahan?",
+                label: "Add to quick list?",
                 type: "select",
                 options: [
-                    { value: "yes", label: "Oo, para pwede ulit gamitin" },
-                    { value: "no", label: "Hindi, minsan lang ito" }
+                    { value: "yes", label: "Yes, so I can reuse it" },
+                    { value: "no", label: "No, just this once" }
                 ],
                 value: "yes"
             }
         ],
-        note: "Pwede mong tantiyahin: halimbawa 1 baso ng kanin ay mga 205 kcal.",
+        note: "You can estimate: 1 cup of rice is about 205 kcal.",
         onSubmit(values) {
 
             const name = values.name.trim();
@@ -5916,14 +5924,14 @@ function openCustomFoodSheet() {
 
             if (!name) {
 
-                showToast("Ilagay ang pangalan");
+                showToast("Enter a name");
 
                 return false;
             }
 
             if (!(kcal > 0) || kcal > 5000) {
 
-                showToast("Ilagay ang calories");
+                showToast("Enter calories");
 
                 return false;
             }
@@ -6127,34 +6135,34 @@ async function geminiError(res) {
 function friendlyScanError(e) {
 
     if (e && e.fatal === "badkey") {
-        return "Mali o hindi gumagana ang API key. Tingnan sa Settings → AI Food Scan.";
+        return "Wrong or broken API key. Check Settings → AI Food Scan.";
     }
 
     if (e && e.fatal === "limit") {
-        return "Naabot na ang libreng limit ng Gemini (bawat minuto o araw). Maghintay saglit, o subukan ulit bukas.";
+        return "Gemini’s free limit is reached. Wait a while or try again tomorrow.";
     }
 
     if (e && [500, 502, 503, 504].includes(e.status)) {
-        return "Sobrang busy ng AI ng Google ngayon (hindi ito problema ng app o key mo). Subukan ulit pagkalipas ng ilang minuto.";
+        return "Google’s AI is very busy (not your app or key). Try again shortly.";
     }
 
     if (e && e.status === 404) {
-        return "Hindi nahanap ang AI model. Subukan ulit — o ilagay ang model name sa Settings → AI Food Scan.";
+        return "AI model not found. Try again or enter a model name in Settings → AI Food Scan.";
     }
 
     if (e && e.name === "TypeError") {
-        return "Walang internet o hindi maabot ang Google. I-check ang connection.";
+        return "No internet or can’t reach Google. Check your connection.";
     }
 
     if (e && e.code === "parse") {
-        return "Hindi maintindihan ng app ang sagot ng AI. Subukan ulit o gumamit ng mas malinaw na picture.";
+        return "Couldn’t read the AI’s answer. Try again with a clearer picture.";
     }
 
     if (e && e.code === "blocked") {
-        return "Hindi nakilala ang pagkain sa picture. Subukan ulit.";
+        return "No food recognized in the picture. Try again.";
     }
 
-    return "Hindi gumana ang scan: " + ((e && e.message) || "unknown error").slice(0, 160);
+    return "Scan failed: " + ((e && e.message) || "unknown error").slice(0, 160);
 
 }
 
@@ -6188,7 +6196,7 @@ function shrinkPhoto(file, maxSide) {
 
         img.onerror = () => {
             URL.revokeObjectURL(url);
-            reject(new Error("Hindi mabasa ang picture na ito."));
+            reject(new Error("Couldn't read this picture."));
         };
 
         img.src = url;
@@ -6356,7 +6364,7 @@ function openGeminiKeySheet(afterSave) {
 
     openSheet({
         title: "AI Food Scan — Setup",
-        submitLabel: "I-save ang key",
+        submitLabel: "Save key",
         fields: [{
             key: "key",
             label: "Gemini API key",
@@ -6364,16 +6372,16 @@ function openGeminiKeySheet(afterSave) {
             placeholder: "AIza...",
             value: getGeminiKey()
         }],
-        note: "LIBRE, walang card. 1) Buksan ang aistudio.google.com 2) Mag-login ng Google 3) 'Get API key' → Create 4) I-paste dito. " +
-            "Sa phone mo lang ito naka-save; hindi kasama sa backup o GitHub. " +
-            "Tandaan: sa libreng tier, puwedeng gamitin ng Google ang mga picture para i-improve ang products nila — huwag mag-scan ng private na bagay.",
+        note: "FREE, no card. 1) Open aistudio.google.com 2) Sign in with Google 3) 'Get API key' → Create 4) Copy and paste it here. " +
+            "It’s saved only on your phone, not in backups or GitHub. " +
+            "Note: on the free tier, Google may use your pictures to improve its products.",
         onSubmit(values) {
 
             const k = String(values.key || "").trim();
 
             if (k.length < 20 || /\s/.test(k)) {
 
-                showToast("Mukhang mali ang key");
+                showToast("That key looks wrong");
 
                 return false;
             }
@@ -6382,7 +6390,7 @@ function openGeminiKeySheet(afterSave) {
 
             lsSet(GEMINI_MODEL_PICK, "");
 
-            showToast("Na-save ang key ✓");
+            showToast("Key saved ✓");
 
             if (afterSave) setTimeout(afterSave, 50);
 
@@ -6411,7 +6419,7 @@ function openScanSheet() {
 
     const head = makeEl("div", "li-head");
 
-    head.appendChild(makeEl("h2", "", "📷 Scan ng Pagkain"));
+    head.appendChild(makeEl("h2", "", "📷 Food Scan"));
 
     const x = makeEl("button", "li-close", "✕");
 
@@ -6451,11 +6459,11 @@ function openScanSheet() {
 
         body.appendChild(makeEl(
             "p", "li-note",
-            "Kunan o pumili ng picture ng pagkain. Awtomatikong tatantiyahin ng AI ang calories at protein — " +
-            "puwede mo pang baguhin bago i-save."
+            "Take or choose a food picture. AI will estimate calories and protein — " +
+            "you can edit before saving."
         ));
 
-        const pick = makeEl("button", "primary-btn", "📷 Kumuha / Pumili ng Picture");
+        const pick = makeEl("button", "primary-btn", "📷 Take / Choose Picture");
 
         pick.type = "button";
 
@@ -6463,7 +6471,7 @@ function openScanSheet() {
 
         body.appendChild(pick);
 
-        const keyBtn = makeEl("button", "ghost-btn", "🔑 Palitan ang API key");
+        const keyBtn = makeEl("button", "ghost-btn", "🔑 Change API key");
 
         keyBtn.type = "button";
 
@@ -6498,7 +6506,7 @@ function openScanSheet() {
 
         preview.src = shot.dataUrl;
 
-        preview.alt = "Picture ng pagkain";
+        preview.alt = "Food picture";
 
         body.appendChild(preview);
 
@@ -6506,7 +6514,7 @@ function openScanSheet() {
 
         status.appendChild(makeEl("span", "scan-spin"));
 
-        status.appendChild(makeEl("span", "", "Sinusuri ng AI ang pagkain…"));
+        status.appendChild(makeEl("span", "", "AI is checking the food…"));
 
         body.appendChild(status);
 
@@ -6529,7 +6537,7 @@ function openScanSheet() {
 
         if (r.is_food === false) {
 
-            showPicker("Walang pagkaing nakita sa picture. Subukan ulit.");
+            showPicker("No food found in the picture. Try again.");
 
             return;
         }
@@ -6575,8 +6583,8 @@ function openScanSheet() {
 
         body.appendChild(makeEl(
             "p", "li-note",
-            "Tantiya lang ito (tiwala: " + conf + "). " + String(r.note || "").slice(0, 160) +
-            " Ayusin ang numbers kung may mali."
+            "This is only an estimate (confidence: " + conf + "). " + String(r.note || "").slice(0, 160) +
+            " Fix the numbers if wrong."
         ));
 
         const mk = (label, val, type, max) => {
@@ -6601,7 +6609,7 @@ function openScanSheet() {
 
         };
 
-        const fName = mk("Pangalan", String(r.name || "Pagkain").slice(0, 30), "text", 30);
+        const fName = mk("Name", String(r.name || "Food").slice(0, 30), "text", 30);
         const fQty = mk("Ilan / servings", 1, "number");
         const fK = mk("Calories (kcal)", Math.round(totalK), "number");
         const fP = mk("Protein (g)", totalP, "number");
@@ -6619,12 +6627,12 @@ function openScanSheet() {
 
         body.appendChild(makeEl(
             "p", "li-note",
-            "Ang calories at protein sa taas ay para sa BUONG picture. Kung 1 serving ang nasa picture, 1 ang ilagay sa 'Ilan'."
+            "Calories and protein above are for the WHOLE picture. If it shows 1 serving, enter 1 as the quantity."
         ));
 
         const actions = makeEl("div", "entry-actions");
 
-        const add = makeEl("button", "primary-btn", "Idagdag sa Listahan");
+        const add = makeEl("button", "primary-btn", "Add to List");
 
         add.type = "button";
 
@@ -6637,7 +6645,7 @@ function openScanSheet() {
 
             if (!name || !(kcal >= 0) || fK.inp.value === "" || kcal > 10000 || protein < 0 || protein > 1000 || !(qty > 0) || qty > 50) {
 
-                showToast("Tingnan ang pangalan at numbers");
+                showToast("Check the name and numbers");
 
                 return;
             }
@@ -6699,7 +6707,7 @@ const wkPanel = fitPanel("workout", `
 
             <div class="stats-top">
                 <div>
-                    <small>NGAYONG ARAW</small>
+                    <small>TODAY</small>
                     <h3 data-el="count">0 ehersisyo</h3>
                     <p data-el="sub"></p>
                 </div>
@@ -6709,8 +6717,8 @@ const wkPanel = fitPanel("workout", `
             <div class="weekly-chart" data-el="chart"></div>
 
             <div class="stats-bottom">
-                <span>Linggong ito</span>
-                <strong data-el="week">0 / 7 araw</strong>
+                <span>This week</span>
+                <strong data-el="week">0 / 7 days</strong>
             </div>
         </div>
     </section>
@@ -6719,20 +6727,20 @@ const wkPanel = fitPanel("workout", `
         <div class="section-heading">
             <div>
                 <p class="eyebrow">LOG</p>
-                <h2>Mga Ehersisyo</h2>
+                <h2>Exercises</h2>
             </div>
         </div>
 
         <div class="stats-card" data-el="list"></div>
 
-        <p class="eyebrow fit-eyebrow">MABILIS NA IDAGDAG</p>
+        <p class="eyebrow fit-eyebrow">QUICK ADD</p>
 
         <div class="job-bar" data-el="common"></div>
 
         <p class="rec-note">
-            Ilagay ang sets, reps at timbang (kg). Kung bodyweight lang
-            (hal. push-up), iwanang 0 ang timbang. Pindutin ang naitala
-            para i-edit. Ang 🔥 PR ay bagong pinakamalakas mo sa ehersisyong iyon.
+            Enter sets, reps and weight (kg). For bodyweight
+            (e.g. push-ups), leave weight at 0. Tap an entry
+            to edit. 🔥 PR means a new personal best.
         </p>
     </section>
 `);
@@ -6779,7 +6787,7 @@ function renderWorkout() {
     kEl("sub").textContent = totals.count
         ? `${totals.sets} sets · ${totals.reps} reps` +
           (totals.volume > 0 ? ` · volume ${fmtNum(totals.volume)} kg` : "")
-        : "Wala pang naitala";
+        : "Nothing logged yet";
 
     // Linggo ng napiling araw
     const dates = getSunSatDates(parseDate(wkDay));
@@ -6809,7 +6817,7 @@ function renderWorkout() {
     );
 
     kEl("week").textContent =
-        `${setsPerDay.filter(n => n > 0).length} / 7 araw`;
+        `${setsPerDay.filter(n => n > 0).length} / 7 days`;
 
     // Listahan
     const list = kEl("list");
@@ -6820,7 +6828,7 @@ function renderWorkout() {
 
     if (items.length === 0) {
 
-        list.appendChild(makeEl("p", "work-detail", "Wala pang naitalang ehersisyo sa araw na ito."));
+        list.appendChild(makeEl("p", "work-detail", "No exercise logged for this day."));
 
     }
 
@@ -6923,7 +6931,7 @@ function openExerciseSheet(existing, presetName) {
     const last = history.length ? history[history.length - 1].w : null;
 
     openSheet({
-        title: w ? "Ayusin ang Ehersisyo" : "Bagong Ehersisyo",
+        title: w ? "Edit Exercise" : "New Exercise",
         submitLabel: "Save",
         fields: [
             {
@@ -6950,7 +6958,7 @@ function openExerciseSheet(existing, presetName) {
             },
             {
                 key: "kg",
-                label: "Timbang (kg, 0 kung bodyweight)",
+                label: "Weight (kg, 0 for bodyweight)",
                 type: "number",
                 value: w ? w.kg : (last ? last.kg : 0),
                 placeholder: "0"
@@ -6959,7 +6967,7 @@ function openExerciseSheet(existing, presetName) {
         note: last
             ? `Huling beses: ${last.sets}×${last.reps}` +
               (Number(last.kg) > 0 ? `×${fmtKg(last.kg)}kg` : " bodyweight")
-            : "Para lumaki, subukang dagdagan ang timbang o reps paunti-unti.",
+            : "To grow, try adding weight or reps little by little.",
         onSubmit(values) {
 
             const name = values.name.trim();
@@ -6976,14 +6984,14 @@ function openExerciseSheet(existing, presetName) {
 
             if (!name) {
 
-                showToast("Ilagay ang ehersisyo");
+                showToast("Enter an exercise");
 
                 return false;
             }
 
             if (!(sets > 0) || sets > 50 || !(reps > 0) || reps > 1000) {
 
-                showToast("Ilagay ang sets at reps");
+                showToast("Enter sets and reps");
 
                 return false;
             }
@@ -7013,13 +7021,13 @@ function openExerciseSheet(existing, presetName) {
 
             renderFitness();
 
-            showToast("Na-save ✓");
+            showToast("Saved ✓");
 
         },
         onDelete: w
             ? () => {
 
-                if (!confirm(`Burahin ang "${w.name}"?`)) return false;
+                if (!confirm(`Delete \"${w.name}\"?`)) return false;
 
                 fitness.workouts[wkDay] = workoutsOf(wkDay).filter(x => x.id !== w.id);
 
@@ -7029,7 +7037,7 @@ function openExerciseSheet(existing, presetName) {
 
                 renderFitness();
 
-                showToast("Na-burahin");
+                showToast("Deleted");
 
             }
             : null
@@ -7064,15 +7072,15 @@ const wtPanel = fitPanel("weight", `
         <div class="section-heading">
             <div>
                 <p class="eyebrow">KATAWAN</p>
-                <h2>Timbang</h2>
+                <h2>Weight</h2>
             </div>
-            <button type="button" class="chip-btn" data-el="addW">＋ Timbang</button>
+            <button type="button" class="chip-btn" data-el="addW">＋ Weight</button>
         </div>
 
         <div class="stats-card">
             <div class="stats-top">
                 <div>
-                    <small>PINAKAHULING TIMBANG</small>
+                    <small>LATEST WEIGHT</small>
                     <h3 data-el="now">— kg</h3>
                     <p data-el="sub"></p>
                 </div>
@@ -7086,7 +7094,7 @@ const wtPanel = fitPanel("weight", `
                 <strong data-el="goalVal">—</strong>
             </div>
 
-            <button type="button" class="chip-btn fit-goal-btn" data-el="goal">🎯 Ayusin ang target</button>
+            <button type="button" class="chip-btn fit-goal-btn" data-el="goal">🎯 Edit target</button>
         </div>
     </section>
 
@@ -7094,15 +7102,15 @@ const wtPanel = fitPanel("weight", `
         <div class="section-heading">
             <div>
                 <p class="eyebrow">KASAYSAYAN</p>
-                <h2>Mga Timbang</h2>
+                <h2>Weight log</h2>
             </div>
         </div>
 
         <div class="stats-card" data-el="list"></div>
 
         <p class="rec-note">
-            Timbangin ang sarili sa parehong oras (hal. umaga, bago kumain)
-            para tama ang paghahambing. Pindutin ang naitala para burahin.
+            Weigh yourself at the same time (e.g. morning, before eating)
+            for a fair comparison. Tap an entry to delete it.
         </p>
     </section>
 `);
@@ -7123,7 +7131,7 @@ function renderWeight() {
 
         wtEl("now").textContent = "— kg";
 
-        wtEl("sub").textContent = "Wala pang naitala";
+        wtEl("sub").textContent = "Nothing logged yet";
 
     } else {
 
@@ -7150,8 +7158,8 @@ function renderWeight() {
             const diff = Math.round((goal - Number(fitness.weights[latestKey])) * 10) / 10;
 
             wtEl("goalVal").textContent = diff > 0
-                ? `kulang pa ${fmtKg(diff)} kg`
-                : diff < 0 ? `lampas ${fmtKg(-diff)} kg` : "naabot na! 🎉";
+                ? `${fmtKg(diff)} kg to go`
+                : diff < 0 ? `over by ${fmtKg(-diff)} kg` : "reached! 🎉";
 
         } else {
 
@@ -7163,7 +7171,7 @@ function renderWeight() {
 
         wtEl("goalLabel").textContent = "Target";
 
-        wtEl("goalVal").textContent = "wala pa";
+        wtEl("goalVal").textContent = "none yet";
 
     }
 
@@ -7195,7 +7203,7 @@ function renderWeight() {
 
     if (keys.length === 0) {
 
-        list.appendChild(makeEl("p", "work-detail", "Wala pang naitalang timbang."));
+        list.appendChild(makeEl("p", "work-detail", "No weight logged yet."));
 
     }
 
@@ -7209,7 +7217,7 @@ function renderWeight() {
 
         row.addEventListener("click", () => {
 
-            if (!confirm("Burahin ang timbang na ito?")) return;
+            if (!confirm("Delete this weight entry?")) return;
 
             delete fitness.weights[k];
 
@@ -7217,7 +7225,7 @@ function renderWeight() {
 
             renderFitness();
 
-            showToast("Na-burahin");
+            showToast("Deleted");
 
         });
 
@@ -7232,39 +7240,39 @@ function openWeightSheet() {
     const latest = latestWeightKey();
 
     openSheet({
-        title: "Timbang ng Katawan",
+        title: "Body Weight",
         submitLabel: "Save",
         fields: [
             {
                 key: "kg",
-                label: "Timbang (kg)",
+                label: "Weight (kg)",
                 type: "number",
                 value: latest ? fitness.weights[latest] : "",
                 placeholder: "Hal. 55.5"
             },
             {
                 key: "date",
-                label: "Petsa",
+                label: "Date",
                 type: "date",
                 value: today
             }
         ],
-        note: "Isang timbang lang kada araw. Kapag may naitala na sa petsang " +
-            "iyon, papalitan ito.",
+        note: "One entry per day. An existing entry on that " +
+            "date will be replaced.",
         onSubmit(values) {
 
             const kg = Math.round(Number(values.kg) * 10) / 10;
 
             if (!(kg > 20) || kg > 400) {
 
-                showToast("Ilagay ang timbang sa kg");
+                showToast("Enter your weight in kg");
 
                 return false;
             }
 
             if (!isDateKey(values.date) || values.date > today) {
 
-                showToast("Mali ang petsa");
+                showToast("Invalid date");
 
                 return false;
             }
@@ -7275,7 +7283,7 @@ function openWeightSheet() {
 
             renderFitness();
 
-            showToast("Na-save ✓");
+            showToast("Saved ✓");
 
         }
     });
@@ -7294,7 +7302,7 @@ const wtrPanel = fitPanel("water", `
         <div class="section-heading">
             <div>
                 <p class="eyebrow">KATAWAN</p>
-                <h2>Tubig</h2>
+                <h2>Water</h2>
             </div>
             <button type="button" class="chip-btn" data-el="goal">🎯 Target</button>
         </div>
@@ -7318,8 +7326,8 @@ const wtrPanel = fitPanel("water", `
     <section class="stats-section">
         <div class="section-heading">
             <div>
-                <p class="eyebrow">MABILIS NA IDAGDAG</p>
-                <h2>Uminom ka!</h2>
+                <p class="eyebrow">QUICK ADD</p>
+                <h2>Drink up!</h2>
             </div>
         </div>
 
@@ -7327,7 +7335,7 @@ const wtrPanel = fitPanel("water", `
 
         <p class="rec-note">
             1 baso = 250 ml, 1 bote = 500 ml. Kung iba ang laki ng baso o
-            lalagyan mo, gamitin ang "Iba pa" at ilagay ang ml. Pindutin ang
+            your container, use "Other" and enter the ml. Tap an
             ↩ Bawasan kung nagkamali ka.
         </p>
     </section>
@@ -7335,8 +7343,8 @@ const wtrPanel = fitPanel("water", `
     <section class="work-stats money-stats">
         <div class="section-heading">
             <div>
-                <p class="eyebrow">7 ARAW</p>
-                <h2>Tubig chart</h2>
+                <p class="eyebrow">7 DAYS</p>
+                <h2>Water chart</h2>
             </div>
         </div>
 
@@ -7363,7 +7371,7 @@ function addWater(delta) {
 
     if (next > 20000) {
 
-        showToast("Sobra na yan 😅");
+        showToast("That's too much 😅");
 
         return false;
     }
@@ -7396,12 +7404,12 @@ function renderWater() {
         const diff = goal - ml;
 
         tbEl("sub").textContent = diff > 0
-            ? `Target ${fmtNum(goal)} · kulang pa ${fmtNum(diff)} ml`
-            : "Target naabot na! 🎉";
+            ? `Target ${fmtNum(goal)} · ${fmtNum(diff)} ml to go`
+            : "Target reached! 🎉";
 
     } else {
 
-        tbEl("sub").textContent = "Pindutin ang 🎯 Target para maglagay ng target";
+        tbEl("sub").textContent = "Tap 🎯 Target to set a target";
 
     }
 
@@ -7428,15 +7436,15 @@ function renderWater() {
 
     });
 
-    const other = makeEl("button", "job-chip", "＋ Iba pa");
+    const other = makeEl("button", "job-chip", "＋ Other");
 
     other.type = "button";
 
     other.addEventListener("click", () => {
 
         openSheet({
-            title: "Dagdag na Tubig",
-            submitLabel: "Idagdag",
+            title: "Add Water",
+            submitLabel: "Add",
             fields: [
                 {
                     key: "ml",
@@ -7451,7 +7459,7 @@ function renderWater() {
 
                 if (!(n > 0) || n > 5000) {
 
-                    showToast("Ilagay ang ml (1–5000)");
+                    showToast("Enter ml (1–5000)");
 
                     return false;
                 }
@@ -7473,7 +7481,7 @@ function renderWater() {
 
         if (waterOf(wtrDay) <= 0) {
 
-            showToast("Wala nang ibabawas");
+            showToast("Nothing left to subtract");
 
             return;
         }
@@ -7518,8 +7526,8 @@ function renderWater() {
     const logged = vals.filter(v => v > 0);
 
     tbEl("avg").textContent = logged.length
-        ? `Average: ${fmtNum(logged.reduce((a, b) => a + b, 0) / logged.length)} ml/araw ` +
-          `(${logged.length} araw na may tala)`
+        ? `Average: ${fmtNum(logged.reduce((a, b) => a + b, 0) / logged.length)} ml/day ` +
+          `(${logged.length} days logged)`
         : "";
 
 }
@@ -7566,8 +7574,8 @@ renderFitness();
 // ========================================
 
 const ATT_WEEKDAYS = [
-    "Linggo", "Lunes", "Martes", "Miyerkules",
-    "Huwebes", "Biyernes", "Sabado"
+    "Sunday", "Monday", "Tuesday", "Wednesday",
+    "Thursday", "Friday", "Saturday"
 ];
 
 let attendance = readJSON("lockedInAttendance", {});
@@ -7725,7 +7733,7 @@ function attTemplate() {
 
                 <div class="stats-top">
                     <div>
-                        <small>TOTAL NGAYONG BUWAN</small>
+                        <small>TOTAL THIS MONTH</small>
                         <h3 data-el="total">—</h3>
                         <p data-el="totalSub"></p>
                     </div>
@@ -7738,7 +7746,7 @@ function attTemplate() {
             <div class="section-heading">
                 <div>
                     <p class="eyebrow">CALENDAR</p>
-                    <h2>Pili ng araw</h2>
+                    <h2>Pick a day</h2>
                 </div>
             </div>
 
@@ -7746,15 +7754,15 @@ function attTemplate() {
                 <div class="calendar-grid" data-el="grid"></div>
 
                 <div class="calendar-legend">
-                    <span><i class="legend-complete"></i> Dumalo lahat</span>
-                    <span><i class="legend-partial"></i> Kulang</span>
-                    <span><i class="legend-sched"></i> Naka-schedule</span>
-                    <span><i class="legend-empty"></i> Wala</span>
+                    <span><i class="legend-complete"></i> All attended</span>
+                    <span><i class="legend-partial"></i> Partial</span>
+                    <span><i class="legend-sched"></i> Scheduled</span>
+                    <span><i class="legend-empty"></i> None</span>
                 </div>
 
                 <p class="rec-note">
-                    Pindutin ang araw para i-set ang schedule at attendance
-                    ng bawat category.
+                    Tap a day to set the schedule and attendance
+                    for each category.
                 </p>
             </div>
         </section>
@@ -7762,7 +7770,7 @@ function attTemplate() {
         <section class="stats-section">
             <div class="section-heading">
                 <div>
-                    <p class="eyebrow">MGA PAGTITIPON</p>
+                    <p class="eyebrow">GATHERINGS</p>
                     <h2>Categories</h2>
                 </div>
                 <button type="button" class="chip-btn" data-el="addCat">＋ Category</button>
@@ -7771,9 +7779,9 @@ function attTemplate() {
             <div data-el="list"></div>
 
             <p class="rec-note">
-                Pindutin ang petsa para i-check o i-uncheck ang attendance.
-                Para magtanggal ng petsa, pindutin ang araw sa calendar
-                at piliin ang "Wala".
+                Tap a date to check or uncheck attendance.
+                To remove a date, tap the day on the calendar
+                and choose "None".
             </p>
         </section>
     `;
@@ -7879,8 +7887,8 @@ function renderAttendanceCards(monthKey) {
         box.innerHTML = `
             <div class="empty-state">
                 <span>✦</span>
-                <p>Wala pang category.</p>
-                <small>Pindutin ang ＋ Category para magsimula.</small>
+                <p>No categories yet.</p>
+                <small>Tap ＋ Category to start.</small>
             </div>
         `;
 
@@ -7933,7 +7941,7 @@ function renderAttendanceCards(monthKey) {
 
                 if (entry.key > today) {
 
-                    showToast("Hindi pa dumarating ang petsang ito");
+                    showToast("This date hasn't arrived yet");
 
                     return;
                 }
@@ -7948,7 +7956,7 @@ function renderAttendanceCards(monthKey) {
 
         });
 
-        const addChip = makeEl("button", "chip att-add", "＋ Petsa");
+        const addChip = makeEl("button", "chip att-add", "＋ Date");
 
         addChip.type = "button";
 
@@ -7996,9 +8004,9 @@ function renderAttendance() {
                 : "";
 
     aEl("totalSub").textContent = total.counted > 0
-        ? `Average ng ${total.counted} category · ` +
-          `${total.attended} dumalo sa ${total.scheduled} naka-schedule`
-        : "Wala pang naka-schedule ngayong buwan.";
+        ? `Average of ${total.counted} categories · ` +
+          `attended ${total.attended} of ${total.scheduled} scheduled`
+        : "Nothing scheduled this month.";
 
     renderAttendanceCalendar();
 
@@ -8052,12 +8060,12 @@ function openAttendanceCategorySheet(existing) {
     const cat = existing || null;
 
     openSheet({
-        title: cat ? "Edit Category" : "Bagong Category",
+        title: cat ? "Edit Category" : "New Category",
         submitLabel: "Save",
         fields: [
             {
                 key: "name",
-                label: "Pangalan",
+                label: "Name",
                 type: "text",
                 value: cat ? cat.name : "",
                 placeholder: "Hal. General, Chapter",
@@ -8065,9 +8073,9 @@ function openAttendanceCategorySheet(existing) {
             },
             {
                 key: "weekday",
-                label: "Idagdag ang lahat ng araw na ito ngayong buwan",
+                label: "Add all of these days this month",
                 type: "select",
-                options: [{ value: "", label: "— wala —" }].concat(
+                options: [{ value: "", label: "— none —" }].concat(
                     ATT_WEEKDAYS.map((name, index) => ({
                         value: String(index),
                         label: name
@@ -8076,16 +8084,16 @@ function openAttendanceCategorySheet(existing) {
                 value: ""
             }
         ],
-        note: "Halimbawa: piliin ang Biyernes para ma-schedule agad ang " +
-            "lahat ng Biyernes sa buwang tinitingnan mo. Hindi nito " +
-            "babaguhin ang mga naka-check na.",
+        note: "Example: choose Friday to schedule every " +
+            "Friday in the month you’re viewing. Checked " +
+            "ones won’t change.",
         onSubmit(values) {
 
             const name = values.name.trim();
 
             if (!name) {
 
-                showToast("Ilagay ang pangalan ng category");
+                showToast("Enter a category name");
 
                 return false;
             }
@@ -8097,7 +8105,7 @@ function openAttendanceCategorySheet(existing) {
 
             if (duplicate) {
 
-                showToast("May category na may ganyang pangalan");
+                showToast("That category already exists");
 
                 return false;
             }
@@ -8130,8 +8138,8 @@ function openAttendanceCategorySheet(existing) {
 
             showToast(
                 added > 0
-                    ? `Na-save ✓ · nadagdag ang ${added} petsa`
-                    : "Na-save ang category ✓"
+                    ? `Saved ✓ · added ${added} dates`
+                    : "Category saved ✓"
             );
 
         },
@@ -8139,7 +8147,7 @@ function openAttendanceCategorySheet(existing) {
             ? () => {
 
                 if (!confirm(
-                    `Burahin ang "${cat.name}" at lahat ng attendance nito?`
+                    `Delete \"${cat.name}\" and all its attendance?`
                 )) {
                     return false;
                 }
@@ -8154,7 +8162,7 @@ function openAttendanceCategorySheet(existing) {
 
                 renderAttendance();
 
-                showToast("Na-burahin ang category");
+                showToast("Category deleted");
 
             }
             : null
@@ -8174,7 +8182,7 @@ function openAttendanceDateSheet(cat) {
         fields: [
             {
                 key: "date",
-                label: "Petsa",
+                label: "Date",
                 type: "date",
                 value: defaultDate
             },
@@ -8184,7 +8192,7 @@ function openAttendanceDateSheet(cat) {
                 type: "select",
                 options: [
                     { value: "yes", label: "Dumalo" },
-                    { value: "sched", label: "Naka-schedule pa lang" }
+                    { value: "sched", label: "Scheduled only" }
                 ],
                 value: defaultDate <= today ? "yes" : "sched"
             }
@@ -8193,14 +8201,14 @@ function openAttendanceDateSheet(cat) {
 
             if (!isDateKey(values.date)) {
 
-                showToast("Pumili ng petsa");
+                showToast("Choose a date");
 
                 return false;
             }
 
             if (values.status === "yes" && values.date > today) {
 
-                showToast("Hindi pa pwedeng i-check ang petsang hindi pa dumarating");
+                showToast("You can’t check a future date");
 
                 return false;
             }
@@ -8213,7 +8221,7 @@ function openAttendanceDateSheet(cat) {
 
             renderAttendance();
 
-            showToast("Na-save ✓");
+            showToast("Saved ✓");
 
         }
     });
@@ -8224,7 +8232,7 @@ function openAttendanceDay(dateKey) {
 
     if (attendance.categories.length === 0) {
 
-        showToast("Magdagdag muna ng category");
+        showToast("Add a category first");
 
         return;
     }
@@ -8283,7 +8291,7 @@ function openAttendanceDay(dateKey) {
             const seg = makeEl("div", "seg");
 
             [
-                ["none", "Wala"],
+                ["none", "None"],
                 ["sched", "Schedule"],
                 ["yes", "Dumalo"]
             ].forEach(([state, label]) => {
@@ -8327,7 +8335,7 @@ function openAttendanceDay(dateKey) {
         box.appendChild(makeEl(
             "p",
             "li-note",
-            "Hindi pa dumarating ang araw na ito, kaya schedule lang ang pwede."
+            "This day hasn’t arrived, so you can only schedule it."
         ));
 
     }
@@ -8551,7 +8559,7 @@ const homePanel = fitPanel("home", `
         <div class="ring" data-el="ring">
             <div class="ring-in">
                 <strong data-el="pct">0%</strong>
-                <small>ngayon</small>
+                <small>today</small>
             </div>
         </div>
     </section>
@@ -8559,7 +8567,7 @@ const homePanel = fitPanel("home", `
     <section class="stats-section">
         <div class="section-heading">
             <div>
-                <p class="eyebrow">NGAYONG ARAW</p>
+                <p class="eyebrow">TODAY</p>
                 <h2>Buod</h2>
             </div>
         </div>
@@ -8567,8 +8575,8 @@ const homePanel = fitPanel("home", `
         <div class="stats-card" data-el="rows"></div>
 
         <p class="rec-note">
-            Ang bilog ay average ng Habits, Vitamins, Calories at Tubig na
-            may target ka. Pindutin ang isang hanay para buksan ito.
+            The ring averages Habits, Vitamins, Calories and Water
+            that have targets. Tap a row to open it.
         </p>
     </section>
 `);
@@ -8636,11 +8644,11 @@ function renderHome() {
 
     if (wGoal > 0) parts.push(Math.min(100, (ml / wGoal) * 100));
 
-    rows.push(["💧", "Tubig", wGoal > 0 ? `${fmtNum(ml)} / ${fmtNum(wGoal)} ml` : `${fmtNum(ml)} ml`, "water"]);
+    rows.push(["💧", "Water", wGoal > 0 ? `${fmtNum(ml)} / ${fmtNum(wGoal)} ml` : `${fmtNum(ml)} ml`, "water"]);
 
     const wk = workoutTotals(today);
 
-    rows.push(["🏋️", "Workout", wk.count ? `${wk.count} ehersisyo · ${wk.sets} sets` : "wala pa", "workout"]);
+    rows.push(["🏋️", "Workout", wk.count ? `${wk.count} ehersisyo · ${wk.sets} sets` : "none yet", "workout"]);
 
     rows.push(["💰", "Balance", money(totalBalance()), "balance"]);
 
@@ -8653,10 +8661,10 @@ function renderHome() {
     homeEl("ring").style.setProperty("--p", String(pct));
 
     homeEl("sub").textContent = !parts.length
-        ? "Maglagay ng target sa Calories at Tubig para gumana ang bilog."
-        : pct >= 100 ? "Tapos na lahat ngayon! 🔥"
-        : pct >= 50 ? "Malapit na, tuloy lang!"
-        : "Simulan na natin ngayong araw.";
+        ? "Set Calories and Water targets to use the ring."
+        : pct >= 100 ? "All done for today! 🔥"
+        : pct >= 50 ? "Almost there, keep going!"
+        : "Let's start today.";
 
     const list = homeEl("rows");
 
@@ -8685,7 +8693,7 @@ const repPanel = fitPanel("reports", `
         <div class="section-heading">
             <div>
                 <p class="eyebrow">REPORT</p>
-                <h2>Natapos na Tasks</h2>
+                <h2>Completed Tasks</h2>
             </div>
         </div>
 
@@ -8698,15 +8706,15 @@ const repPanel = fitPanel("reports", `
     <section class="work-stats money-stats">
         <div class="section-heading">
             <div>
-                <p class="eyebrow" data-el="monthLabel">BUWANG ITO</p>
-                <h2>Saan napunta ang pera</h2>
+                <p class="eyebrow" data-el="monthLabel">THIS MONTH</p>
+                <h2>Where the money went</h2>
             </div>
         </div>
 
         <div class="stats-card">
             <div class="donut-wrap">
                 <div class="donut" data-el="donut">
-                    <div class="donut-in"><span data-el="donutTotal">—</span><small>gastos</small></div>
+                    <div class="donut-in"><span data-el="donutTotal">—</span><small>expenses</small></div>
                 </div>
                 <div class="legend-list" data-el="legend"></div>
             </div>
@@ -8718,7 +8726,7 @@ const repPanel = fitPanel("reports", `
         <div class="section-heading">
             <div>
                 <p class="eyebrow">BUOD</p>
-                <h2>Katawan at Trabaho</h2>
+                <h2>Body and Work</h2>
             </div>
         </div>
 
@@ -8751,8 +8759,8 @@ function renderReports() {
 
     repEl("barsNote").textContent = withData.length
         ? `Average: ${Math.round(withData.reduce((a, b) => a + b, 0) / withData.length)}% ` +
-          `sa huling 7 araw (Habits + Vitamins)`
-        : "Wala pang naitalang tasks sa huling 7 araw.";
+          `in the last 7 days (Habits + Vitamins)`
+        : "No tasks logged in the last 7 days.";
 
     // Donut: gastos ngayong buwan
     const key = monthKeyOf(new Date());
@@ -8772,7 +8780,7 @@ function renderReports() {
 
         if (t.type === "expense") {
 
-            const c = String(t.category || "Iba pa").trim() || "Iba pa";
+            const c = String(t.category || "Other").trim() || "Other";
 
             byCat[c] = (byCat[c] || 0) + t.amount;
 
@@ -8794,7 +8802,7 @@ function renderReports() {
 
     const restSum = cats.slice(6).reduce((a, b) => a + b.v, 0);
 
-    if (restSum > 0) top.push({ c: "Iba pa", v: round2(restSum) });
+    if (restSum > 0) top.push({ c: "Other", v: round2(restSum) });
 
     const legend = repEl("legend");
 
@@ -8842,12 +8850,12 @@ function renderReports() {
 
         repEl("donutTotal").textContent = "—";
 
-        legend.appendChild(makeEl("p", "work-detail", "Wala pang gastos ngayong buwan."));
+        legend.appendChild(makeEl("p", "work-detail", "No expenses this month yet."));
 
     }
 
     repEl("moneyNote").textContent =
-        `Kita ${money(income)} · Gastos ${money(expense)} · ` +
+        `Income ${money(income)} · Expenses ${money(expense)} · ` +
         `Natira ${money(income - expense)}`;
 
     // Mga linya
@@ -8858,21 +8866,21 @@ function renderReports() {
     const wKeys = Object.keys(fitness.weights).filter(k => Number(fitness.weights[k]) > 0).sort();
 
     const lines = [
-        ["🏋️", "Workout ngayong linggo", workoutDaysThisWeek() + " / 7 araw"],
-        ["🍽", "Average calories (7 araw)", kcals.length
+        ["🏋️", "Workouts this week", workoutDaysThisWeek() + " / 7 days"],
+        ["🍽", "Average calories (7 days)", kcals.length
             ? fmtNum(kcals.reduce((a, b) => a + b, 0) / kcals.length) + " kcal"
             : "—"],
-        ["💧", "Average tubig (7 araw)", waters.length
+        ["💧", "Average water (7 days)", waters.length
             ? fmtNum(waters.reduce((a, b) => a + b, 0) / waters.length) + " ml"
             : "—"],
-        ["⚖️", "Timbang", wKeys.length
+        ["⚖️", "Weight", wKeys.length
             ? fmtKg(fitness.weights[wKeys[wKeys.length - 1]]) + " kg" +
               (wKeys.length > 1
                   ? ` (${fitness.weights[wKeys[wKeys.length - 1]] - fitness.weights[wKeys[0]] > 0 ? "+" : ""}` +
                     `${fmtKg(fitness.weights[wKeys[wKeys.length - 1]] - fitness.weights[wKeys[0]])} mula simula)`
                   : "")
             : "—"],
-        ["💰", "Balance ngayon", money(totalBalance())]
+        ["💰", "Balance today", money(totalBalance())]
     ];
 
     const box = repEl("lines");
@@ -8903,14 +8911,14 @@ const profPanel = fitPanel("profile", `
             <div data-el="avatarBox"></div>
             <h2 data-el="name"></h2>
             <p data-el="since"></p>
-            <button type="button" class="chip-btn stack-btn" data-el="rename">✏️ Palitan ang pangalan</button>
+            <button type="button" class="chip-btn stack-btn" data-el="rename">✏️ Change name</button>
         </div>
     </section>
 
     <section class="stats-section">
         <div class="section-heading">
             <div>
-                <p class="eyebrow">MGA NAGAWA</p>
+                <p class="eyebrow">ACHIEVEMENTS</p>
                 <h2>Progress</h2>
             </div>
         </div>
@@ -8922,7 +8930,7 @@ const profPanel = fitPanel("profile", `
         <div class="section-heading">
             <div>
                 <p class="eyebrow">BOTTOM BAR</p>
-                <h2>Mga Shortcut</h2>
+                <h2>Shortcuts</h2>
             </div>
         </div>
 
@@ -8930,14 +8938,14 @@ const profPanel = fitPanel("profile", `
             <button type="button" class="chip-btn stack-btn" data-el="slot0"></button>
             <button type="button" class="chip-btn stack-btn" data-el="slot1"></button>
             <p class="work-detail">
-                Dalawa lang ang pwedeng palitan sa kaliwa. Pwede mo ring
-                pindutin nang matagal ang icon sa ibaba para palitan.
+                Only the two on the left can be changed. You can also
+                press and hold a bottom icon to change it.
             </p>
         </div>
     </section>
 
     <section class="stats-section">
-        <button type="button" class="chip-btn stack-btn" data-el="settings">⚙️ Settings, Backup at Reset</button>
+        <button type="button" class="chip-btn stack-btn" data-el="settings">⚙️ Settings, Backup and Reset</button>
     </section>
 `);
 
@@ -8977,10 +8985,10 @@ function savePhoto(file) {
             renderProfile();
             paintSettingsHero();
         } catch (e) {
-            showToast("Hindi ma-save, puno na ang storage");
+            showToast("Couldn't save, storage is full");
         }
     };
-    img.onerror = () => showToast("Hindi mabasa ang picture");
+    img.onerror = () => showToast("Couldn't read the picture");
     img.src = url;
 }
 
@@ -9013,13 +9021,13 @@ function renderProfile() {
     picker.hidden = true;
     picker.addEventListener("change", () => savePhoto(picker.files[0]));
 
-    const pick = makeEl("button", "ghost-btn", photo ? "Palitan ang picture" : "Maglagay ng picture");
+    const pick = makeEl("button", "ghost-btn", photo ? "Change picture" : "Add picture");
     pick.type = "button";
     pick.addEventListener("click", () => picker.click());
     box.append(pick, picker);
 
     if (photo) {
-        const remove = makeEl("button", "ghost-btn", "Alisin");
+        const remove = makeEl("button", "ghost-btn", "Remove");
         remove.type = "button";
         remove.addEventListener("click", () => {
             localStorage.removeItem("lockedInPhoto");
@@ -9028,14 +9036,14 @@ function renderProfile() {
         box.append(remove);
     }
 
-    profEl("name").textContent = name || "Walang pangalan pa";
+    profEl("name").textContent = name || "No name yet";
 
     const first = firstUseDate();
 
     profEl("since").textContent = first
-        ? `Gumagamit mula ${fmtDayLabel(first).replace("Ngayon · ", "")} · ` +
-          `${Math.max(1, Math.round((parseDate(today) - parseDate(first)) / 86400000) + 1)} araw`
-        : "Bagong simula!";
+        ? `Using since ${fmtDayLabel(first).replace("Today · ", "")} · ` +
+          `${Math.max(1, Math.round((parseDate(today) - parseDate(first)) / 86400000) + 1)} days`
+        : "Fresh start!";
 
     let doneTasks = 0;
 
@@ -9046,10 +9054,10 @@ function renderProfile() {
     });
 
     const stats = [
-        ["✅", "Natapos na tasks", fmtNum(doneTasks)],
-        ["🏋️", "Araw ng workout", fmtNum(Object.keys(fitness.workouts).filter(k => workoutsOf(k).length).length)],
-        ["🍽", "Araw na may calories", fmtNum(Object.keys(fitness.meals).filter(k => mealsOf(k).length).length)],
-        ["💸", "Mga transaction", fmtNum(transactions.length)]
+        ["✅", "Completed tasks", fmtNum(doneTasks)],
+        ["🏋️", "Workout days", fmtNum(Object.keys(fitness.workouts).filter(k => workoutsOf(k).length).length)],
+        ["🍽", "Days with calories", fmtNum(Object.keys(fitness.meals).filter(k => mealsOf(k).length).length)],
+        ["💸", "Transactions", fmtNum(transactions.length)]
     ];
 
     const list = profEl("stats");
@@ -9084,15 +9092,15 @@ function renderProfile() {
 profEl("rename").addEventListener("click", () => {
 
     openSheet({
-        title: "Pangalan",
+        title: "Name",
         submitLabel: "Save",
         fields: [{
             key: "name",
-            label: "Ano ang itatawag sa iyo?",
+            label: "What should we call you?",
             type: "text",
             value: settings.name,
             maxLength: 24,
-            placeholder: "Pangalan"
+            placeholder: "Name"
         }],
         onSubmit(values) {
 
@@ -9106,7 +9114,7 @@ profEl("rename").addEventListener("click", () => {
 
             renderProfile();
 
-            showToast("Na-save ✓");
+            showToast("Saved ✓");
 
         }
     });
@@ -9150,7 +9158,7 @@ function openSlotSheet(index) {
         submitLabel: "Save",
         fields: [{
             key: "id",
-            label: "Ano ang ilalagay sa shortcut na ito?",
+            label: "What goes in this shortcut?",
             type: "select",
             options: SECTIONS.map(sec => ({ value: sec.id, label: sec.icon + " " + sec.title })),
             value: current[index]
@@ -9167,7 +9175,7 @@ function openSlotSheet(index) {
 
             renderProfile();
 
-            showToast("Na-save ang shortcut ✓");
+            showToast("Shortcut saved ✓");
 
         }
     });
@@ -9253,7 +9261,7 @@ function renderNav() {
 
     });
 
-    const plus = navButton("Magdagdag", "+", () => quickAdd());
+    const plus = navButton("Add", "+", () => quickAdd());
 
     plus.classList.add("nav-plus");
 
@@ -9371,20 +9379,20 @@ function addActionFor(id) {
 function quickMenu() {
 
     openSheet({
-        title: "Ano ang idadagdag?",
+        title: "What do you want to add?",
         submitLabel: "Sige",
         fields: [{
             key: "id",
-            label: "Piliin",
+            label: "Choose",
             type: "select",
             options: [
-                { value: "transactions", label: "💸 Gastos / Kita" },
-                { value: "work", label: "💼 Trabaho (sahod ngayon)" },
-                { value: "calories", label: "🍽 Pagkain" },
+                { value: "transactions", label: "💸 Expense / Income" },
+                { value: "work", label: "💼 Work (today's pay)" },
+                { value: "calories", label: "🍽 Food" },
                 { value: "workout", label: "🏋️ Workout" },
-                { value: "water", label: "💧 Tubig (+250 ml)" },
-                { value: "weight", label: "⚖️ Timbang" },
-                { value: "debts", label: "🤝 Utang" },
+                { value: "water", label: "💧 Water (+250 ml)" },
+                { value: "weight", label: "⚖️ Weight" },
+                { value: "debts", label: "🤝 Debt" },
                 { value: "habits", label: "✅ Habit" },
                 { value: "vitamins", label: "💊 Vitamin" }
             ],
@@ -9445,7 +9453,7 @@ const SECTIONS = [
     },
     {
         id: "work",
-        title: "Mga Trabaho",
+        title: "Jobs",
         icon: "💼",
         group: "TRACKER",
         summary: () => {
@@ -9490,7 +9498,7 @@ const SECTIONS = [
     },
     {
         id: "debts",
-        title: "Utang",
+        title: "Debt",
         icon: "🤝",
         group: "MONEY",
         summary: () => {
@@ -9523,7 +9531,7 @@ const SECTIONS = [
     },
     {
         id: "water",
-        title: "Tubig",
+        title: "Water",
         icon: "💧",
         group: "KATAWAN",
         summary: () => {
@@ -9536,7 +9544,7 @@ const SECTIONS = [
     },
     {
         id: "weight",
-        title: "Timbang",
+        title: "Weight",
         icon: "⚖️",
         group: "KATAWAN",
         summary: () => {
@@ -9630,7 +9638,7 @@ function refreshEye() {
 
     eyeButton.setAttribute(
         "aria-label",
-        moneyHidden ? "Ipakita ang pera" : "Itago ang pera"
+        moneyHidden ? "Show money" : "Hide money"
     );
 
 }
@@ -10340,7 +10348,7 @@ nameInput.addEventListener("input", () => {
 profileSection.appendChild(nameInput);
 
 // --- Weekly view ---
-const weeklySection = makeSection("Weekly view (Habits at Vitamins)");
+const weeklySection = makeSection("Weekly view (Habits and Vitamins)");
 
 const weeklyRow = makeEl("div", "li-row");
 
@@ -10381,8 +10389,8 @@ weeklySection.appendChild(weeklyRow);
 weeklySection.appendChild(makeEl(
     "p",
     "li-note",
-    "Rolling: 7 araw na nagtatapos sa pinindot mong araw. " +
-    "Sun – Sat: ang buong linggo. Ang Construction Work ay laging Sun – Sat."
+    "Rolling: 7 days ending on the day you tapped. " +
+    "Sun – Sat: the whole week. Construction Work is always Sun – Sat."
 ));
 
 refreshWeekButtons();
@@ -10393,7 +10401,7 @@ const moneySettingsSection = makeSection("Money");
 moneySettingsSection.appendChild(makeEl(
     "p",
     "li-note",
-    "Saan papasok ang sahod kapag nag-save ka sa Construction Work?"
+    "Where should pay go when you save in Construction Work?"
 ));
 
 const workWalletSelect = makeEl("select", "li-input");
@@ -10440,7 +10448,7 @@ const syncOldRow = makeEl("div", "li-row");
 
 syncOldRow.style.marginTop = "10px";
 
-const syncOldButton = makeEl("button", "li-btn", "Isama ang lumang sahod");
+const syncOldButton = makeEl("button", "li-btn", "Include past pay");
 
 syncOldButton.type = "button";
 
@@ -10451,10 +10459,10 @@ moneySettingsSection.appendChild(syncOldRow);
 moneySettingsSection.appendChild(makeEl(
     "p",
     "li-note",
-    "Papasok lang bilang income ang sahod kapag minarkahan mong " +
-    "\"Natanggap na\" ang araw. Ang button sa itaas ay magdadagdag ng " +
-    "income para sa mga natanggap nang araw na wala pa sa Transactions " +
-    "(isang beses lang bawat araw, walang duplicate)."
+    "Pay counts as income only when you mark the day " +
+    "\"Received\". The button above adds " +
+    "income for received days not yet in Transactions " +
+    "(once per day, no duplicates)."
 ));
 
 const workGasSelect = makeEl("select", "li-input");
@@ -10462,8 +10470,8 @@ const workGasSelect = makeEl("select", "li-input");
 workGasSelect.style.marginTop = "12px";
 
 [
-    ["on", "I-record ang gas bilang gastos"],
-    ["off", "Huwag i-record ang gas (para sa net lang)"]
+    ["on", "Record gas as an expense"],
+    ["off", "Don't record gas (net only)"]
 ].forEach(([value, label]) => {
 
     const option = makeEl("option", "", label);
@@ -10492,7 +10500,7 @@ workGasSelect.addEventListener("change", () => {
 
     renderRecords();
 
-    showToast("Na-update ang gas");
+    showToast("Gas updated");
 
 });
 
@@ -10504,7 +10512,7 @@ syncOldButton.addEventListener("click", () => {
 
     if (!walletId) {
 
-        showToast("Naka-off ang auto-record ng sahod");
+        showToast("Auto-record of pay is off");
 
         return;
     }
@@ -10539,7 +10547,7 @@ syncOldButton.addEventListener("click", () => {
 
     if (pending.length === 0) {
 
-        showToast("Wala nang idadagdag");
+        showToast("Nothing to add");
 
         return;
     }
@@ -10550,8 +10558,8 @@ syncOldButton.addEventListener("click", () => {
     );
 
     if (!confirm(
-        `Magdadagdag ng ${pending.length} income (${money(total)}) ` +
-        `sa wallet na "${walletName(walletId)}". Tuloy?`
+        `This adds ${pending.length} income entries (${money(total)}) ` +
+        `to the wallet \"${walletName(walletId)}\". Continue?`
     )) {
         return;
     }
@@ -10562,7 +10570,7 @@ syncOldButton.addEventListener("click", () => {
 
     renderRecords();
 
-    showToast(`Naidagdag ang ${pending.length} sahod ✓`);
+    showToast(`Added ${pending.length} pay entries ✓`);
 
 });
 
@@ -10572,7 +10580,7 @@ const aiSection = makeSection("AI Food Scan");
 aiSection.appendChild(makeEl(
     "p",
     "li-note",
-    "Gumagamit ng libreng Google Gemini. Ang API key ay nasa phone mo lang — hindi kasama sa Export/backup."
+    "Uses free Google Gemini. The API key stays on your phone — not included in Export/backup."
 ));
 
 const aiStatus = makeEl("p", "li-note");
@@ -10580,7 +10588,7 @@ const aiStatus = makeEl("p", "li-note");
 const aiRow = makeEl("div", "li-row");
 
 const aiKeyBtn = makeEl("button", "li-btn", "🔑 API key");
-const aiRemoveBtn = makeEl("button", "li-btn", "Alisin");
+const aiRemoveBtn = makeEl("button", "li-btn", "Remove");
 
 aiKeyBtn.type = "button";
 aiRemoveBtn.type = "button";
@@ -10590,15 +10598,15 @@ aiRow.appendChild(aiRemoveBtn);
 
 const aiModelInput = makeEl("input", "li-input");
 
-aiModelInput.placeholder = "Model (optional) — iwan blanko para auto";
+aiModelInput.placeholder = "Model (optional) — leave blank for auto";
 aiModelInput.style.marginTop = "8px";
 aiModelInput.value = lsGet(GEMINI_MODEL_STORE);
 
 function refreshAiStatus() {
 
     aiStatus.textContent = getGeminiKey()
-        ? "May naka-save na key ✓ (••••" + getGeminiKey().slice(-4) + ")"
-        : "Wala pang key. Pindutin ang 🔑 API key.";
+        ? "Key saved ✓ (••••" + getGeminiKey().slice(-4) + ")"
+        : "No key yet. Tap 🔑 API key.";
 
 }
 
@@ -10612,7 +10620,7 @@ aiRemoveBtn.addEventListener("click", () => {
 
     refreshAiStatus();
 
-    showToast("Naalis ang key");
+    showToast("Key removed");
 
 });
 
@@ -10620,7 +10628,7 @@ aiModelInput.addEventListener("change", () => {
 
     lsSet(GEMINI_MODEL_STORE, aiModelInput.value.trim());
 
-    showToast("Na-save ✓");
+    showToast("Saved ✓");
 
 });
 
@@ -10656,8 +10664,8 @@ backupSection.appendChild(fileInput);
 backupSection.appendChild(makeEl(
     "p",
     "li-note",
-    "Isasama ang habits, vitamins, construction work, money, attendance, at settings. " +
-    "Ang Import ay papalit sa lahat ng data na nasa app ngayon."
+    "Includes habits, vitamins, construction work, money, attendance and settings. " +
+    "Import replaces all data currently in the app."
 ));
 
 exportButton.addEventListener("click", () => {
@@ -10697,7 +10705,7 @@ exportButton.addEventListener("click", () => {
 
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-    showToast("Backup na-export ✓");
+    showToast("Backup exported ✓");
 
 });
 
@@ -10808,14 +10816,14 @@ fileInput.addEventListener("change", () => {
 
         } catch (error) {
 
-            showToast("Hindi valid ang backup file ✗");
+            showToast("Invalid backup file ✗");
 
             return;
         }
 
         if (!confirm(
-            "Papalitan nito ang lahat ng data mo ngayon " +
-            "ng laman ng backup. Tuloy?"
+            "This will replace all your current data " +
+            "with the backup. Continue?"
         )) {
             return;
         }
@@ -10851,8 +10859,8 @@ const resetHistoryButton = makeEl("button", "li-btn danger", "Reset history");
 const resetWorkButton = makeEl("button", "li-btn danger", "Reset work log");
 const resetMoneyButton = makeEl("button", "li-btn danger", "Reset money");
 const resetAttendanceButton = makeEl("button", "li-btn danger", "Reset attendance");
-const resetFitnessButton = makeEl("button", "li-btn danger", "Reset katawan");
-const resetAllButton = makeEl("button", "li-btn danger", "Reset lahat");
+const resetFitnessButton = makeEl("button", "li-btn danger", "Reset body");
+const resetAllButton = makeEl("button", "li-btn danger", "Reset all");
 
 resetHistoryButton.type = "button";
 resetWorkButton.type = "button";
@@ -10873,19 +10881,19 @@ dangerSection.appendChild(dangerRow);
 dangerSection.appendChild(makeEl(
     "p",
     "li-note",
-    "Reset history: buburahin ang nakaraang araw ng habits at vitamins " +
-    "(mananatili ang listahan). Reset work log: buburahin ang lahat ng " +
-    "construction records (mananatili ang income sa Transactions). " +
-    "Reset money: buburahin ang transactions, wallets, budgets, at utang. " +
-    "Reset attendance: buburahin ang categories at attendance. " +
-    "Reset katawan: buburahin ang calories, workout, tubig, at timbang. " +
-    "Reset lahat: buburahin ang lahat maliban sa settings. " +
-    "Mag-Export muna bilang backup!"
+    "Reset history: clears past habits and vitamins " +
+    "(the list stays). Reset work log: clears all " +
+    "construction records (income stays in Transactions). " +
+    "Reset money: clears transactions, wallets, budgets and debts. " +
+    "Reset attendance: clears categories and attendance. " +
+    "Reset body: clears calories, workouts, water and weight. " +
+    "Reset all: clears everything except settings. " +
+    "Export a backup first!"
 ));
 
 resetHistoryButton.addEventListener("click", () => {
 
-    if (!confirm("Burahin ang history ng habits at vitamins? Hindi na ito mababawi.")) {
+    if (!confirm("Delete habits and vitamins history? This can't be undone.")) {
         return;
     }
 
@@ -10895,13 +10903,13 @@ resetHistoryButton.addEventListener("click", () => {
 
     renderRecords();
 
-    showToast("History na-reset");
+    showToast("History reset");
 
 });
 
 resetWorkButton.addEventListener("click", () => {
 
-    if (!confirm("Burahin ang LAHAT ng work records at sahod ng lahat ng trabaho? Hindi na ito mababawi.")) {
+    if (!confirm("Delete ALL work records and pay for every job? This can't be undone.")) {
         return;
     }
 
@@ -10915,7 +10923,7 @@ resetWorkButton.addEventListener("click", () => {
 
 resetMoneyButton.addEventListener("click", () => {
 
-    if (!confirm("Burahin ang LAHAT ng transactions, wallets, budgets, at utang? Hindi na ito mababawi.")) {
+    if (!confirm("Delete ALL transactions, wallets, budgets and debts? This can't be undone.")) {
         return;
     }
 
@@ -10928,7 +10936,7 @@ resetMoneyButton.addEventListener("click", () => {
 
 resetAttendanceButton.addEventListener("click", () => {
 
-    if (!confirm("Burahin ang LAHAT ng categories at attendance records? Hindi na ito mababawi.")) {
+    if (!confirm("Delete ALL categories and attendance records? This can't be undone.")) {
         return;
     }
 
@@ -10940,7 +10948,7 @@ resetAttendanceButton.addEventListener("click", () => {
 
 resetFitnessButton.addEventListener("click", () => {
 
-    if (!confirm("Burahin ang LAHAT ng calories, workout, timbang at target? Hindi na ito mababawi.")) {
+    if (!confirm("Delete ALL calories, workouts, weight and targets? This can't be undone.")) {
         return;
     }
 
@@ -10952,11 +10960,11 @@ resetFitnessButton.addEventListener("click", () => {
 
 resetAllButton.addEventListener("click", () => {
 
-    if (!confirm("Burahin ang LAHAT ng habits, vitamins, work records, at money? Hindi na ito mababawi.")) {
+    if (!confirm("Delete ALL habits, vitamins, work records and money? This can't be undone.")) {
         return;
     }
 
-    if (!confirm("Sigurado ka talaga, Mr. President?")) {
+    if (!confirm("Are you really sure, Mr. President?")) {
         return;
     }
 
@@ -10971,7 +10979,7 @@ resetAllButton.addEventListener("click", () => {
 panel.appendChild(makeEl(
     "p",
     "li-note",
-    "LOCKED IN. v13 — Discipline today. Freedom tomorrow."
+    "LOCKED IN. v2.3— Discipline today. Freedom tomorrow."
 ));
 
 function openSettings() {
@@ -11090,7 +11098,7 @@ function paintSettingsHero() {
     try { photo = localStorage.getItem("lockedInPhoto") || ""; } catch (e) { /* ignore */ }
     pic.textContent = photo ? "" : (name || "L").charAt(0).toUpperCase();
     pic.style.backgroundImage = photo ? `url("${photo}")` : "";
-    backdrop.querySelector(".set-name").textContent = name || "Walang pangalan pa";
+    backdrop.querySelector(".set-name").textContent = name || "No name yet";
 }
 
 function showSettingsList() {
@@ -11119,7 +11127,7 @@ function buildSettingsMenu() {
     const wrap = makeEl("div", "set-picwrap");
     const camera = makeEl("button", "set-camera");
     camera.type = "button";
-    camera.setAttribute("aria-label", "Palitan ang picture");
+    camera.setAttribute("aria-label", "Change picture");
     camera.appendChild(svgIcon('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'));
     const picker = makeEl("input", "");
     picker.type = "file";
@@ -11132,18 +11140,18 @@ function buildSettingsMenu() {
     menu.appendChild(hero);
 
     const info = {
-        "Profile": ["Your account", "Pangalan mo", '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>'],
-        "Weekly view (Habits at Vitamins)": ["Preferences", "Rolling o Sun – Sat", '<path d="M4 5h16v16H4zM4 10h16M8 3v4M16 3v4"/>'],
-        "Money": ["Preferences", "Sahod at gas", '<path d="M3 6h18v13H3zM16 12.5h2"/>'],
-        "AI Food Scan": ["Preferences", "API key at model", '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M8 12h8"/>'],
-        "Backup": ["Your data", "Export at import", '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'],
-        "Danger zone": ["Your data", "Burahin ang records", '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>']
+        "Profile": ["Your account", "Your name", '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>'],
+        "Weekly view (Habits and Vitamins)": ["Preferences", "Rolling or Sun – Sat", '<path d="M4 5h16v16H4zM4 10h16M8 3v4M16 3v4"/>'],
+        "Money": ["Preferences", "Pay and gas", '<path d="M3 6h18v13H3zM16 12.5h2"/>'],
+        "AI Food Scan": ["Preferences", "API key and model", '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M8 12h8"/>'],
+        "Backup": ["Your data", "Export and import", '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'],
+        "Danger zone": ["Your data", "Delete records", '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>']
     };
 
     let group = "";
     panel.querySelectorAll(".li-section").forEach(section => {
         const title = section.querySelector("h3").textContent;
-        const [label, sub, path] = info[title] || ["Iba pa", "", '<circle cx="12" cy="12" r="8"/>'];
+        const [label, sub, path] = info[title] || ["Other", "", '<circle cx="12" cy="12" r="8"/>'];
         if (label !== group) {
             group = label;
             menu.appendChild(makeEl("p", "set-group", label));
