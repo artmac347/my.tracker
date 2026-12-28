@@ -3713,6 +3713,7 @@ function renderBalance() {
         const flow = walletFlow(w.id, key);
 
         const row = makeEl("div", "bank-card");
+        row.dataset.wallet = w.id;
 
         row.tabIndex = 0;
         row.style.background = readMap("lockedInWalletColors")[w.id] || cardColor(w.name);
