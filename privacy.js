@@ -55,9 +55,17 @@ document.addEventListener("DOMContentLoaded", () => {
             if (shown !== original) real.set(node, { original, shown });
             if (shown !== node.nodeValue) node.nodeValue = shown;
         }
+        // Money fields lang ang tinatakpan (may ₱ sa label o placeholder).
+        // Hindi kasali ang kanin/kcal/kg/sets/reps/ml, atbp.
         document.querySelectorAll(".li-panel input[inputmode=decimal]").forEach(input => {
-            if (hidden.length && input.value && !input.dataset.seen) input.type = "password";
+            if (input.dataset.seen) return;
             input.dataset.seen = "1";
+            const label = input.closest(".sheet-field");
+            const text = (label ? label.textContent : "") + " " + (input.placeholder || "");
+            if (hidden.length && input.value && text.includes("₱")) {
+                input.type = "password";
+                input.autocomplete = "off";
+            }
         });
     }
 
