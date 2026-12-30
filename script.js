@@ -11057,16 +11057,44 @@ if ("serviceWorker" in navigator) {
 
 // ---------- App feel: back button at walang zoom ----------
 (function appShell() {
-    const guard = () => {
-        if (!history.state || !history.state.guard) history.pushState({ guard: true }, "");
-    };
-    // Kailangan muna ng tap bago payagan ng browser ang guard
-    document.addEventListener("click", guard, true);
-    document.addEventListener("touchend", guard, { capture: true, passive: true });
+    // Isang history entry kada "layer" na bukas, plus isa para sa dashboard.
+    // Idinadagdag ito habang may tap, para hindi laktawan ng browser.
+    let skip = false;     // tayo mismo ang umatras sa history
+    let closing = false;  // back button ang nagsasara ngayon
+
+    const backdrops = () => document.querySelectorAll(".li-backdrop.open");
+    const depth = () => (history.state && history.state.depth) || 0;
+
+    const needed = () => 1 +
+        (currentSectionId !== "home" ? 1 : 0) +
+        (sidebar.classList.contains("open") ? 1 : 0) +
+        backdrops().length +
+        document.querySelectorAll(".li-backdrop.open .li-panel.sub").length;
+
+    function sync() {
+        if (skip) return;
+        const want = needed();
+        for (let n = depth(); n < want; n++) history.pushState({ depth: n + 1 }, "");
+        // Sinara gamit ang X o Home: bawasan din ang history
+        if (depth() > want) {
+            skip = true;
+            history.go(want - depth());
+        }
+    }
+
+    document.addEventListener("click", () => {
+        if (!closing) setTimeout(sync, 0);
+    }, true);
 
     window.addEventListener("popstate", () => {
-        const open = document.querySelectorAll(".li-backdrop.open");
+        if (skip) {
+            skip = false;
+            return;
+        }
+
+        const open = backdrops();
         const top = open[open.length - 1];
+        closing = true;
 
         if (top) {
             const x = top.querySelector(".li-close");
@@ -11077,7 +11105,8 @@ if ("serviceWorker" in navigator) {
         } else if (currentSectionId !== "home") {
             showSection("home");
         }
-        guard();
+
+        closing = false;
     });
 
     // iPhone pinch zoom
