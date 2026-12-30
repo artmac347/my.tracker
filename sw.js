@@ -1,5 +1,5 @@
 // I-bump ang number na ito (v4, v5, ...) tuwing may binago ka sa files
-const CACHE_NAME = "locked-in-v24";
+const CACHE_NAME = "locked-in-v25";
 
 const FILES_TO_CACHE = [
     "./",
@@ -8,6 +8,7 @@ const FILES_TO_CACHE = [
     "./script.js",
     "./privacy.js",
     "./theme.js",
+    "./splash.js",
     "./manifest.json",
     "./icon.svg"
 ];
