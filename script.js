@@ -2094,7 +2094,7 @@ const vitaminsTracker = createChecklist({
 
 const EXPENSE_CATEGORIES = [
     "Food", "Fare", " gasoline", "Load", "Bills",
-    "Health", "Items", "Leisure", "Debt", "piso Wi-Fi", "Other"
+    "Health", "Items", "Leisure", "Debt", "piso Wi-Fi", "house hold", "personal care", "Other"
 ];
 
 const INCOME_CATEGORIES = [
@@ -2112,6 +2112,8 @@ const CATEGORY_ICONS = {
     "Items": "🛒",
     "Leisure": "🎮",
     "piso Wi-Fi": "📡",
+    "house hold": "🏠", 
+    "personal care": "🧴", 
     "Other": "✦",
     "Salary": "🛠",
     "Allowance": "💵",
@@ -7321,7 +7323,7 @@ const wtrPanel = fitPanel("water", `
 
             <div class="stats-top">
                 <div>
-                    <small>NAINOM</small>
+                    <small>DRANK</small>
                     <h3 data-el="ml">0 ml</h3>
                     <p data-el="sub"></p>
                 </div>
@@ -7343,9 +7345,9 @@ const wtrPanel = fitPanel("water", `
         <div class="job-bar" data-el="quick"></div>
 
         <p class="rec-note">
-            1 baso = 250 ml, 1 bote = 500 ml. Kung iba ang laki ng baso o
-            your container, use "Other" and enter the ml. Tap an
-            ↩ Bawasan kung nagkamali ka.
+            1 glass = 250 ml, 1 bottle = 500 ml. If your container is a
+            different size, use "Other" and enter the ml.
+            Tap ↩ Undo if you made a mistake.
         </p>
     </section>
 
@@ -7430,9 +7432,9 @@ function renderWater() {
     quick.innerHTML = "";
 
     [
-        ["🥛 +1 baso (250)", 250],
-        ["🍶 +1 bote (500)", 500],
-        ["💧 +1 litro", 1000]
+        ["🥛 +1 glass (250)", 250],
+        ["🍶 +1 bottle (500)", 500],
+        ["💧 +1 liter", 1000]
     ].forEach(([label, amount]) => {
 
         const chip = makeEl("button", "job-chip", label);
@@ -7482,7 +7484,7 @@ function renderWater() {
 
     quick.appendChild(other);
 
-    const undo = makeEl("button", "job-chip", "↩ Bawasan (250)");
+    const undo = makeEl("button", "job-chip", "↩ Undo (250)");
 
     undo.type = "button";
 
