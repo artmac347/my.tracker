@@ -10775,6 +10775,140 @@ resetAllButton.addEventListener("click", () => {
 
 });
 
+// ---------- Help and support: Send feedback, Privacy Policy, Terms of Use (all work offline except sending) ----------
+const SUPPORT_EMAIL = "lockedin@gmail.com";
+const LEGAL_UPDATED = "December 31, 2026";
+
+function legalPage(section, blocks) {
+    blocks.forEach(([heading, text]) => {
+        if (heading) {
+            const h = makeEl("p", "li-note", heading);
+            h.style.cssText = "font-weight:700;color:var(--white);margin-top:16px;font-size:.95rem";
+            section.appendChild(h);
+        }
+        (Array.isArray(text) ? text : [text]).forEach(line => {
+            const p = makeEl("p", "li-note", line);
+            p.style.cssText = "line-height:1.6;margin-top:6px";
+            section.appendChild(p);
+        });
+    });
+}
+
+// --- Send feedback / complaint ---
+const feedbackSection = makeSection("Send feedback");
+
+legalPage(feedbackSection, [[
+    "Report a problem or send a complaint",
+    "Tell us what went wrong or what we can do better. It opens your email app with the message ready. " +
+    "Internet is needed to send it. Please don't include passwords or other private details."
+]]);
+
+const fbType = makeEl("select", "field");
+["Complaint", "Bug / something isn't working", "Suggestion", "Other"].forEach(label => {
+    const option = makeEl("option", "", label);
+    option.value = label;
+    fbType.appendChild(option);
+});
+
+const fbText = makeEl("textarea", "field");
+fbText.rows = 6;
+fbText.maxLength = 1500;
+fbText.placeholder = "Write your message here (at least 10 characters)";
+fbText.style.resize = "vertical";
+
+const fbInfoLabel = makeEl("label", "li-note");
+fbInfoLabel.style.cssText = "display:flex;gap:10px;align-items:center;margin:4px 0 12px";
+const fbInfo = makeEl("input");
+fbInfo.type = "checkbox";
+fbInfo.checked = true;
+fbInfoLabel.append(fbInfo, makeEl("span", "", "Include app info (version and phone browser) to help us fix it"));
+
+const fbRow = makeEl("div", "li-row");
+const fbSend = makeEl("button", "li-btn on", "✉ Send email");
+const fbCopy = makeEl("button", "li-btn", "Copy message");
+fbSend.type = "button";
+fbCopy.type = "button";
+fbRow.append(fbSend, fbCopy);
+
+feedbackSection.append(fbType, fbText, fbInfoLabel, fbRow);
+feedbackSection.appendChild(makeEl("p", "li-note", "Goes to: " + SUPPORT_EMAIL));
+
+function feedbackBody() {
+    let text = fbText.value.trim();
+    if (fbInfo.checked) {
+        text += "\n\n---\nApp: LOCKED IN. v2.3\nDate: " + today + "\nBrowser: " + navigator.userAgent;
+    }
+    return text;
+}
+
+function feedbackReady() {
+    if (fbText.value.trim().length < 10) {
+        showToast("Please write at least 10 characters");
+        return false;
+    }
+    return true;
+}
+
+fbSend.addEventListener("click", () => {
+    if (!feedbackReady()) return;
+    if (navigator.onLine === false) {
+        showToast("No internet connection. Connect and try again");
+        return;
+    }
+    const subject = "LOCKED IN. feedback: " + fbType.value;
+    location.href = "mailto:" + SUPPORT_EMAIL +
+        "?subject=" + encodeURIComponent(subject) +
+        "&body=" + encodeURIComponent(feedbackBody());
+});
+
+fbCopy.addEventListener("click", () => {
+    if (!feedbackReady()) return;
+    const text = "To: " + SUPPORT_EMAIL + "\nSubject: LOCKED IN. feedback: " + fbType.value + "\n\n" + feedbackBody();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(
+            () => showToast("Message copied ✓"),
+            () => showToast("Couldn't copy"));
+    } else {
+        showToast("Couldn't copy");
+    }
+});
+
+// --- Privacy Policy ---
+const privacySection = makeSection("Privacy Policy");
+
+legalPage(privacySection, [
+    [null, "Last updated: " + LEGAL_UPDATED],
+    ["The short version", "LOCKED IN. has no accounts, no ads, no analytics and no tracking. Your records stay on your own phone. The developer cannot see them and does not sell or share them."],
+    ["What the app stores on your device", "Your habits, vitamins, work and attendance records, money records (wallets, transactions, budgets, debts), calories, workouts, water and weight, your name and profile picture, and your settings. All of it is saved in your browser's local storage on your phone or computer. Nothing is uploaded to a server by the app."],
+    ["AI Food Scan (optional)", [
+        "This works only if you choose to use it. When you scan food, the picture is sent directly from your phone to Google's Gemini service using your own API key. The developer does not receive the picture or the result.",
+        "Google's own terms and privacy policy apply to that picture. On Google's free tier, Google may use submitted content to improve its products, so please don't scan pictures that show faces or private information.",
+        "Your API key is saved only on your device. It is not included in backups."
+    ]],
+    ["Fonts and hosting", "When you are online, the app loads its fonts from Google Fonts, so Google may receive your IP address. The app files are hosted on GitHub Pages, which may log normal web traffic such as your IP address."],
+    ["Backups and exports", "When you use Export, a file with your data is created on your phone. It is your responsibility to keep it safe and to be careful where you send it. The Reports CSV file contains your transaction notes as well."],
+    ["Sending feedback", "If you use Send feedback, your email app sends the message from your email address. The developer will see your email address, your message, and the app info if you chose to include it. It is used only to reply and to improve the app."],
+    ["Deleting your data", "You can delete records in Settings → Danger zone, or by clearing this site's data in your browser, or by removing the app. Because your data lives only on your device, deleted data cannot be recovered unless you made a backup."],
+    ["Children", "This app is not meant for children under 13."],
+    ["Changes", "If this policy changes, the new version will appear here with a new date."],
+    ["Contact", "Questions? Use Settings → Send feedback, or email " + SUPPORT_EMAIL + "."]
+]);
+
+// --- Terms of Use ---
+const termsSection = makeSection("Terms of Use");
+
+legalPage(termsSection, [
+    [null, "Last updated: " + LEGAL_UPDATED],
+    ["Using the app", "By using LOCKED IN. you agree to these terms. The app is free and made for personal use."],
+    ["Not professional advice", "Calories, protein and other numbers are estimates only, and the AI Food Scan can be wrong. The money tools are for personal tracking and are not a bank, a payment service, or financial advice. Workout and body tracking is not medical advice. Please ask a doctor, dietitian or other professional when you need one."],
+    ["Your data is your responsibility", "Your records are stored only on your device. If you clear your browser data, reset the app, change or lose your phone, your records can be lost. Please export a backup regularly."],
+    ["Fair use", "Please use the app lawfully and don't try to break it, copy it as your own, or use it to harm others."],
+    ["Third-party services", "AI Food Scan uses Google Gemini with your own API key. You are responsible for following Google's terms and for any limits or charges on your key."],
+    ["No warranty", "The app is provided \"as is\", without promises that it will be error-free or always available. Features may change or stop at any time."],
+    ["Limit of liability", "To the extent allowed by law, the developer is not responsible for any loss or damage that comes from using the app, including lost data or wrong estimates."],
+    ["Contact", "Questions or complaints? Use Settings → Send feedback, or email " + SUPPORT_EMAIL + "."]
+]);
+
 panel.appendChild(makeEl(
     "p",
     "li-note",
@@ -10973,7 +11107,10 @@ function buildSettingsMenu() {
         "Money": ["Preferences", "Pay and gas", '<path d="M3 6h18v13H3zM16 12.5h2"/>'],
         "AI Food Scan": ["Preferences", "API key and model", '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M8 12h8"/>'],
         "Backup": ["Your data", "Export and import", '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'],
-        "Danger zone": ["Your data", "Delete records", '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>']
+        "Danger zone": ["Your data", "Delete records", '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>'],
+        "Send feedback": ["Help and support", "Report a problem or complaint", '<path d="M3 5h18v14H3zM3 7l9 7 9-7"/>'],
+        "Privacy Policy": ["Help and support", "How your data is handled", '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.500-1-8-4-8-9V6z"/>'],
+        "Terms of Use": ["Help and support", "Rules for using the app", '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6"/>']
     };
 
     let group = "";
