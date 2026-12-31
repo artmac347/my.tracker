@@ -190,13 +190,15 @@ window.addEventListener("load", () => {
             if (id === "reports") { reportsPage(panel); return; }
             if (!DATA[id]) return;
             let card = panel.querySelector(":scope > .dash-card");
-            if (!card) {
+            const fresh = !card;
+            if (fresh) {
                 card = document.createElement("section");
                 card.className = "dash-card";
                 panel.prepend(card);
                 card.addEventListener("click", event => pick(card, id, event));
             }
-            draw(card, id);
+            // only redraw the page that is open (the others are redrawn when you open them)
+            if (fresh || panel.classList.contains("active")) draw(card, id);
         });
     }
 
@@ -513,6 +515,16 @@ window.addEventListener("load", () => {
     .dash-card .donut-wrap{margin-top:10px}
 `;
     document.head.appendChild(css);
+
+    // opening a page (also by back button or code) redraws it
+    if (typeof window.showSection === "function") {
+        const openPage = window.showSection;
+        window.showSection = function () {
+            const result = openPage.apply(this, arguments);
+            setTimeout(render, 0);
+            return result;
+        };
+    }
 
     let timer;
     const later = () => { clearTimeout(timer); timer = setTimeout(render, 80); };

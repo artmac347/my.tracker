@@ -1,0 +1,108 @@
+/* LOCKED IN. desktop / laptop layout. Loaded only on wide screens (min-width 900px),
+   so the phone layout is not touched. */
+
+:root { --sbw: 300px; }
+
+html { scrollbar-width: thin; scrollbar-color: rgba(128, 128, 140, .45) transparent; }
+
+/* --- page: menu on the left, content in the middle --- */
+html body { padding: 28px 40px 110px calc(var(--sbw) + 40px); }
+html body .app { max-width: 980px; }
+html body .header,
+html body #menuBtn { display: none; }
+html body .topbar { padding: 16px 0; }
+html body .welcome { padding: 28px 0 24px; }
+
+/* --- the side menu is always open --- */
+html body .sidebar {
+    transform: none;
+    visibility: visible;
+    width: var(--sbw);
+    border-radius: 0;
+    padding: 26px 14px 16px;
+    transition: none;
+    z-index: 60;
+}
+html body .sidebar.open { transform: none; }
+html body .sidebar-backdrop,
+html body .sidebar-backdrop.open { display: none; }
+html body .sb-close { display: none; }
+html body .sb-item { cursor: pointer; }
+html body .sb-item:hover:not(.active) { background: rgba(128, 128, 140, .14); }
+
+/* --- bottom bar becomes one round "+" button --- */
+html body #bottomNav {
+    left: auto;
+    right: 40px;
+    bottom: 32px;
+    width: auto;
+    transform: none;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+}
+html body #bottomNav.hide { display: flex; }
+html body #bottomNav .nav-btn:not(.nav-plus) { display: none; }
+html body #bottomNav .nav-plus {
+    width: 60px;
+    height: 60px;
+    min-width: 60px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .4);
+}
+html body #bottomNav .nav-plus:hover { filter: brightness(1.1); }
+html body #bottomNav .nav-plus svg { width: 28px; height: 28px; }
+html body .li-toast { bottom: 40px; }
+
+/* --- charts and lists use the wider space --- */
+html body .dash-card svg { height: 230px; }
+html body .dash-card { padding: 20px; }
+html body .card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* Reports: two columns on bigger laptop screens */
+@media (min-width: 1180px) {
+html body [data-panel="reports"] [data-el="host"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: start;
+}
+html body [data-panel="reports"] .dash-card { margin: 0; }
+html body [data-panel="reports"] .dash-card[data-kind="sum"],
+html body [data-panel="reports"] .dash-card[data-kind="hi"],
+html body [data-panel="reports"] .dash-card[data-kind="export"] { grid-column: 1 / -1; }
+html body [data-panel="reports"] [data-kind="sum"] .dash-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+html body [data-panel="reports"] .hi-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html body [data-panel="reports"] .rep-actions { flex-direction: row; }
+html body [data-panel="reports"] .rep-actions button { flex: 1; }
+}
+
+/* --- popups are centered, not stuck to the bottom --- */
+html body .li-backdrop { align-items: center; }
+html body .li-panel { max-width: 560px; border-radius: 24px; max-height: 86vh; }
+
+/* Settings: a centered window */
+html body .fb-settings { padding: 24px; background: rgba(0, 0, 0, .72) !important; }
+html body .fb-settings .li-panel {
+    max-width: 680px;
+    height: 88vh;
+    max-height: 780px;
+    border: 1px solid rgba(128, 128, 140, .25);
+    border-radius: 24px;
+    padding: 24px 28px 30px;
+}
+html[data-theme=light] body .fb-settings { background: rgba(20, 22, 35, .45) !important; }
+html body .set-row { cursor: pointer; border-radius: 12px; }
+html body .set-row:hover { background: rgba(128, 128, 140, .12); }
+
+/* --- mouse feel --- */
+html body :is(.primary-btn, .ghost-btn, .li-btn, .chip, .chip-btn, .work-row, .budget-row, .habit-item,
+    .dash-tabs button, .rep-actions button, .calendar-day, .toggle-btn, .seg-btn, .menu-btn, .li-close) { cursor: pointer; }
+html body :is(.work-row, .budget-row):hover { filter: brightness(1.12); }
+html body :is(.li-btn, .ghost-btn, .chip, .chip-btn, .rep-actions button, .dash-tabs button:not(.on)):hover { filter: brightness(1.15); }
+html body .dash-card svg { cursor: crosshair; }
+html body .dash-card .dash-head { min-height: 58px; }

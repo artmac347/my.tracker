@@ -1434,14 +1434,7 @@ body.no-scroll {
 }
 
 
- img {
-    display: block;
-    width: 100px;
-    height: 100px;
-    object-fit: cover;
-    border-radius: 50%;
-    margin-left: auto;
-}
+/* (removed a leftover global img rule that squashed the AI scan photo into a 100px strip) */
 
 /* ==========================================================
    V8 THEME — madilim at pula, mas matapang
