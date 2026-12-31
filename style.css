@@ -1705,3 +1705,23 @@ button:focus-visible { outline:2px solid var(--red); outline-offset:2px; }
 .bc-logo { width:28px; height:28px; border-radius:8px; font-size:.95rem; }
 .bc-name { font-size:.85rem; }
 .bc-more { font-size:1.1rem; padding-left:0; }
+
+/* ---------- Goals ---------- */
+.gl-card { margin-bottom: 16px; overflow: hidden; }
+.gl-cover {
+    display: flex; align-items: center; justify-content: center;
+    width: calc(100% + 36px); margin: -18px -18px 14px; height: 120px;
+    border: 0; border-bottom: 1px dashed var(--border);
+    background: var(--card-light) center / cover no-repeat;
+    color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.gl-cover.has-pic { height: 190px; position: relative; border-bottom: 0; }
+.gl-cam {
+    position: absolute; right: 12px; bottom: 12px; width: 36px; height: 36px; border-radius: 50%;
+    display: grid; place-items: center; background: rgba(0,0,0,.55); font-size: 16px;
+}
+.gl-name { font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700; }
+.gl-pct { font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 700; color: var(--blue); }
+.gl-plan { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.gl-card.reached .gl-plan { color: var(--green); font-weight: 600; }
+.gl-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }

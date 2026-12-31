@@ -116,6 +116,7 @@ const STORAGE_KEYS = [
     "lockedInBudgets",
     "lockedInAttendance",
     "lockedInDebts",
+    "lockedInGoals",
     "lockedInFitness",
     "lockedInNav",
     "lockedInSettings"
@@ -9141,6 +9142,10 @@ function addActionFor(id) {
 
         openDebtSheet();
 
+    } else if (id === "goals") {
+
+        openGoalSheet(null);
+
     } else if (id === "calories") {
 
         calDay = today;
@@ -9192,6 +9197,7 @@ function quickMenu() {
                 { value: "water", label: "💧 Water (+250 ml)" },
                 { value: "weight", label: "⚖️ Weight" },
                 { value: "debts", label: "🤝 Debt" },
+                { value: "goals", label: "🎯 Goal" },
                 { value: "habits", label: "✅ Habit" },
                 { value: "vitamins", label: "💊 Vitamin" }
             ],
@@ -9220,6 +9226,563 @@ function toggleHero(id) {
 
 }
 
+
+// ========================================
+// GOALS (savings goals with a target, deadline and optional photo)
+// goals = [{ id, name, target, deadline, note, pic, created, log:[{ id, date, amount }] }]
+// Savings here are tracked on their own. They do not change wallets or Transactions.
+// ========================================
+
+var goals = readJSON("lockedInGoals", []);
+
+if (!Array.isArray(goals)) goals = [];
+
+goals = goals
+    .filter(g => g && typeof g.id === "string" && Number(g.target) > 0)
+    .map(g => ({
+        id: g.id,
+        name: String(g.name || "My goal").slice(0, 40),
+        target: round2(g.target),
+        deadline: isDateKey(g.deadline) ? g.deadline : "",
+        note: String(g.note || "").slice(0, 80),
+        pic: typeof g.pic === "string" && g.pic.startsWith("data:image/") ? g.pic : "",
+        created: isDateKey(g.created) ? g.created : getLocalDate(),
+        log: Array.isArray(g.log)
+            ? g.log
+                .filter(x => x && typeof x.id === "string" && Number(x.amount) !== 0 && isDateKey(x.date))
+                .map(x => ({ id: x.id, date: x.date, amount: round2(x.amount) }))
+            : []
+    }));
+
+function saveGoals() {
+
+    try {
+
+        localStorage.setItem("lockedInGoals", JSON.stringify(goals));
+
+    } catch (error) {
+
+        showToast("Couldn't save. Storage is full.");
+
+    }
+
+}
+
+function goalSaved(g) {
+
+    return Math.max(0, round2(g.log.reduce((sum, x) => sum + x.amount, 0)));
+
+}
+
+function goalId() {
+
+    return "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+}
+
+function goalDaysLeft(g) {
+
+    if (!g.deadline) return null;
+
+    return Math.round((parseDate(g.deadline) - parseDate(getLocalDate())) / 86400000);
+
+}
+
+function goalPlan(g) {
+
+    const left = Math.max(0, round2(g.target - goalSaved(g)));
+
+    if (left === 0) return "🎉 Goal reached! You did it.";
+
+    const days = goalDaysLeft(g);
+
+    if (days === null) return `${money(left)} to go. Add a date to get a savings plan.`;
+
+    if (days <= 0) return `The date has passed. ${money(left)} to go. Edit the goal to set a new date.`;
+
+    const perWeek = Math.ceil(left / (days / 7));
+
+    const perMonth = Math.ceil(left / (days / 30.44));
+
+    const dayText = days === 1 ? "1 day left" : days + " days left";
+
+    return days < 14
+        ? `${dayText} · save about ${money(Math.ceil(left / days))} per day`
+        : `${dayText} · save about ${money(perMonth)} per month (${money(perWeek)} per week)`;
+
+}
+
+function resizeGoalPhoto(file, done) {
+
+    const reader = new FileReader();
+
+    reader.onerror = () => done("");
+
+    reader.onload = () => {
+
+        const img = new Image();
+
+        img.onerror = () => done("");
+
+        img.onload = () => {
+
+            const max = 720;
+
+            const scale = Math.min(1, max / Math.max(img.width, img.height));
+
+            const canvas = document.createElement("canvas");
+
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+
+            done(canvas.toDataURL("image/jpeg", 0.75));
+
+        };
+
+        img.src = reader.result;
+
+    };
+
+    reader.readAsDataURL(file);
+
+}
+
+const goalsPanel = fitPanel("goals", `
+    <section class="work-stats money-stats">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">MONEY</p>
+                <h2>Goals</h2>
+            </div>
+            <button type="button" class="chip-btn" data-el="addGoal">＋ Goal</button>
+        </div>
+        <p class="rec-note" style="margin-top:0">
+            Dream big, save small. Set a target and a date, then add what you save.
+            Goal savings are tracked here only. They don't change your wallets.
+        </p>
+    </section>
+    <section class="stats-section">
+        <div data-el="list"></div>
+    </section>
+    <input type="file" accept="image/*" hidden data-el="pic">
+`);
+
+const gEl = name => goalsPanel.querySelector(`[data-el="${name}"]`);
+
+let goalPhotoTarget = null;
+
+gEl("pic").addEventListener("change", () => {
+
+    const file = gEl("pic").files[0];
+
+    const g = goals.find(x => x.id === goalPhotoTarget);
+
+    gEl("pic").value = "";
+
+    if (!file || !g) return;
+
+    resizeGoalPhoto(file, data => {
+
+        if (!data) {
+
+            showToast("Couldn't use that picture");
+
+            return;
+
+        }
+
+        g.pic = data;
+
+        saveGoals();
+
+        renderGoals();
+
+        showToast("Photo saved ✓");
+
+    });
+
+});
+
+function renderGoals() {
+
+    const list = gEl("list");
+
+    list.innerHTML = "";
+
+    if (goals.length === 0) {
+
+        const empty = makeEl("div", "empty-state");
+
+        empty.appendChild(makeEl("span", "", "🎯"));
+        empty.appendChild(makeEl("p", "", "No goals yet"));
+        empty.appendChild(makeEl("small", "", "Tap ＋ Goal and write down your dream."));
+
+        list.appendChild(empty);
+
+        refreshSidebarSafe();
+
+        return;
+    }
+
+    goals
+        .slice()
+        .sort((a, b) => {
+
+            const aDone = goalSaved(a) >= a.target ? 1 : 0;
+            const bDone = goalSaved(b) >= b.target ? 1 : 0;
+
+            return aDone - bDone || (a.created < b.created ? 1 : -1);
+
+        })
+        .forEach(g => {
+
+            const saved = goalSaved(g);
+
+            const pct = Math.min(100, Math.floor((saved / g.target) * 100));
+
+            const done = saved >= g.target;
+
+            const card = makeEl("div", "stats-card gl-card" + (done ? " reached" : ""));
+
+            const cover = makeEl("button", "gl-cover" + (g.pic ? " has-pic" : ""));
+
+            cover.type = "button";
+
+            if (g.pic) {
+
+                cover.style.backgroundImage = `url("${g.pic}")`;
+
+                cover.setAttribute("aria-label", "Change photo");
+
+                cover.appendChild(makeEl("span", "gl-cam", "📷"));
+
+            } else {
+
+                cover.appendChild(makeEl("span", "", "📷 Add a photo of your dream"));
+
+            }
+
+            cover.addEventListener("click", () => {
+
+                goalPhotoTarget = g.id;
+
+                gEl("pic").click();
+
+            });
+
+            card.appendChild(cover);
+
+            const top = makeEl("div", "debt-top");
+
+            const info = makeEl("div");
+
+            info.appendChild(makeEl("div", "gl-name", (done ? "🎉 " : "") + g.name));
+
+            if (g.note) info.appendChild(makeEl("div", "debt-sub", g.note));
+
+            top.appendChild(info);
+
+            top.appendChild(makeEl("div", "gl-pct", pct + "%"));
+
+            card.appendChild(top);
+
+            const track = makeEl("div", "cat-track");
+
+            const fill = makeEl("div", "cat-fill");
+
+            fill.style.width = pct + "%";
+
+            track.appendChild(fill);
+
+            card.appendChild(track);
+
+            card.appendChild(makeEl(
+                "div",
+                "debt-sub",
+                `${money(saved)} saved of ${money(g.target)}`
+            ));
+
+            card.appendChild(makeEl("div", "gl-plan", goalPlan(g)));
+
+            const actions = makeEl("div", "gl-actions");
+
+            const add = makeEl("button", "chip-btn", "＋ Add savings");
+            add.type = "button";
+            add.addEventListener("click", () => openGoalMoneySheet(g, 1));
+
+            const take = makeEl("button", "chip-btn", "− Withdraw");
+            take.type = "button";
+            take.addEventListener("click", () => openGoalMoneySheet(g, -1));
+
+            const edit = makeEl("button", "chip-btn", "Edit");
+            edit.type = "button";
+            edit.addEventListener("click", () => openGoalSheet(g));
+
+            actions.append(add, take, edit);
+
+            card.appendChild(actions);
+
+            g.log
+                .slice()
+                .sort((a, b) => a.date < b.date ? 1 : -1)
+                .slice(0, 5)
+                .forEach(x => {
+
+                    const row = makeEl("div", "debt-pay");
+
+                    row.appendChild(makeEl(
+                        "span",
+                        "",
+                        (x.amount > 0 ? "Saved · " : "Withdrawn · ") +
+                            parseDate(x.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+                    ));
+
+                    row.appendChild(makeEl("span", "", (x.amount > 0 ? "+" : "−") + money(Math.abs(x.amount))));
+
+                    row.addEventListener("click", () => {
+
+                        if (!confirm(`Delete this entry (${money(Math.abs(x.amount))})?`)) return;
+
+                        g.log = g.log.filter(y => y.id !== x.id);
+
+                        saveGoals();
+
+                        renderGoals();
+
+                        showToast("Entry deleted");
+
+                    });
+
+                    card.appendChild(row);
+
+                });
+
+            list.appendChild(card);
+
+        });
+
+    refreshSidebarSafe();
+
+}
+
+function refreshSidebarSafe() {
+
+    if (typeof refreshSidebar === "function") {
+
+        try { refreshSidebar(); } catch (error) { /* sidebar not ready yet */ }
+
+    }
+
+}
+
+function openGoalSheet(g) {
+
+    openSheet({
+        title: g ? "Edit goal" : "New goal",
+        submitLabel: "Save",
+        fields: [
+            {
+                key: "name",
+                label: "What is your dream?",
+                type: "text",
+                value: g ? g.name : "",
+                placeholder: "e.g. My own scooter",
+                maxLength: 40
+            },
+            {
+                key: "target",
+                label: "Target amount (₱)",
+                type: "number",
+                value: g ? g.target : "",
+                placeholder: "0"
+            },
+            {
+                key: "deadline",
+                label: "Target date (optional)",
+                type: "date",
+                value: g ? g.deadline : ""
+            },
+            {
+                key: "note",
+                label: "Why it matters (optional)",
+                type: "text",
+                value: g ? g.note : "",
+                placeholder: "e.g. For work and my family",
+                maxLength: 80
+            }
+        ],
+        note: g ? "" : "You can add a photo of your dream on the goal card after saving.",
+        onSubmit(values) {
+
+            const name = values.name.trim();
+
+            const target = round2(values.target);
+
+            if (!name) {
+
+                showToast("Write your dream first");
+
+                return false;
+
+            }
+
+            if (!(target > 0)) {
+
+                showToast("Enter a target amount");
+
+                return false;
+
+            }
+
+            const deadline = isDateKey(values.deadline) ? values.deadline : "";
+
+            if (deadline && deadline < getLocalDate() && (!g || g.deadline !== deadline)) {
+
+                showToast("Pick a date in the future");
+
+                return false;
+
+            }
+
+            if (g) {
+
+                g.name = name;
+                g.target = target;
+                g.deadline = deadline;
+                g.note = values.note.trim().slice(0, 80);
+
+            } else {
+
+                goals.push({
+                    id: goalId(),
+                    name,
+                    target,
+                    deadline,
+                    note: values.note.trim().slice(0, 80),
+                    pic: "",
+                    created: getLocalDate(),
+                    log: []
+                });
+
+            }
+
+            saveGoals();
+
+            renderGoals();
+
+            showToast("Goal saved ✓");
+
+        },
+        onDelete: g
+            ? () => {
+
+                if (!confirm(`Delete the goal "${g.name}" and its savings records?`)) return false;
+
+                goals = goals.filter(x => x.id !== g.id);
+
+                saveGoals();
+
+                renderGoals();
+
+                showToast("Goal deleted");
+
+            }
+            : null
+    });
+
+}
+
+function openGoalMoneySheet(g, sign) {
+
+    const saved = goalSaved(g);
+
+    openSheet({
+        title: sign > 0 ? "Add savings" : "Withdraw",
+        submitLabel: sign > 0 ? "Add" : "Withdraw",
+        fields: [
+            {
+                key: "amount",
+                label: "Amount (₱)",
+                type: "number",
+                value: "",
+                placeholder: "0"
+            },
+            {
+                key: "date",
+                label: "Date",
+                type: "date",
+                value: getLocalDate(),
+                max: getLocalDate()
+            }
+        ],
+        note: sign > 0
+            ? `Goal: ${g.name}. This is your own tracking, so it doesn't move money in your wallets.`
+            : `You can withdraw up to ${money(saved)}.`,
+        onSubmit(values) {
+
+            const amount = round2(values.amount);
+
+            if (!(amount > 0)) {
+
+                showToast("Enter an amount");
+
+                return false;
+
+            }
+
+            if (sign < 0 && amount > saved) {
+
+                showToast("That is more than you saved");
+
+                return false;
+
+            }
+
+            const date = isDateKey(values.date) ? values.date : getLocalDate();
+
+            const before = goalSaved(g);
+
+            g.log.push({ id: goalId(), date, amount: sign * amount });
+
+            saveGoals();
+
+            renderGoals();
+
+            if (sign > 0 && before < g.target && goalSaved(g) >= g.target) {
+
+                showToast("🎉 Goal reached! Congratulations!");
+
+            } else {
+
+                showToast(sign > 0 ? "Savings added ✓" : "Withdrawn ✓");
+
+            }
+
+        }
+    });
+
+}
+
+gEl("addGoal").addEventListener("click", () => openGoalSheet(null));
+
+function goalsSummary() {
+
+    if (goals.length === 0) return "";
+
+    const open = goals.filter(g => goalSaved(g) < g.target);
+
+    if (open.length === 0) return "🎉";
+
+    const best = open
+        .map(g => Math.floor((goalSaved(g) / g.target) * 100))
+        .sort((a, b) => b - a)[0];
+
+    return best + "%";
+
+}
 
 // ========================================
 // SIDEBAR + SECTIONS
@@ -9307,6 +9870,13 @@ const SECTIONS = [
             return t.owe > 0 ? "−" + money(t.owe) : "—";
 
         }
+    },
+    {
+        id: "goals",
+        title: "Goals",
+        icon: "🎯",
+        group: "MONEY",
+        summary: () => goalsSummary()
     },
     {
         id: "calories",
@@ -9698,6 +10268,8 @@ function showSection(name) {
     if (section.id === "attendance") renderAttendance();
 
     if (section.id === "debts") renderDebts();
+
+    if (section.id === "goals") renderGoals();
 
     if (section.id === "calories" || section.id === "workout" || section.id === "weight" || section.id === "water") {
         renderFitness();
@@ -10098,6 +10670,8 @@ function renderEverything() {
     renderAttendance();
 
     renderDebts();
+
+    renderGoals();
 
     renderFitness();
 
@@ -10776,7 +11350,7 @@ resetAllButton.addEventListener("click", () => {
 });
 
 // ---------- Help and support: Send feedback, Privacy Policy, Terms of Use (all work offline except sending) ----------
-const SUPPORT_EMAIL = "lockedin@gmail.com";
+const SUPPORT_EMAIL = "lockedin.supports@gmail.com";
 const LEGAL_UPDATED = "December 31, 2026";
 
 function legalPage(section, blocks) {
@@ -10793,6 +11367,28 @@ function legalPage(section, blocks) {
         });
     });
 }
+
+// --- My story ---
+const storySection = makeSection("My story");
+
+legalPage(storySection, [
+    ["Why I built LOCKED IN.", "In 2025, a friend and I made a plan: by 2026 we would each buy our dream scooter. When the year ended, neither of us could say where our money had gone. The year passed faster than we expected, and the dream stayed a dream."],
+    [null, "That hurt, but it taught me something. Dreams rarely fail because we don't want them enough. They fail because we can't see where our time and money go."],
+    [null, "So I built LOCKED IN. It's one place for the habits, work, money, food and training that shape a whole year. Every peso recorded, every habit checked, every day counted."],
+    ["If you have a dream too", "Open Goals, write your dream, give it a number and a date, and add what you save. Small steps, tracked every day, really do add up."],
+    [null, "Discipline today. Freedom tomorrow."],
+    [null, "Clifford, the developer of LOCKED IN."]
+]);
+
+const storyBtn = makeEl("button", "primary-btn", "🎯 Set my own goal");
+storyBtn.type = "button";
+storyBtn.style.marginTop = "18px";
+storyBtn.addEventListener("click", () => {
+    closeSettings();
+    showSection("goals");
+    setTimeout(() => openGoalSheet(null), 120);
+});
+storySection.appendChild(storyBtn);
 
 // --- Send feedback / complaint ---
 const feedbackSection = makeSection("Send feedback");
@@ -11108,6 +11704,7 @@ function buildSettingsMenu() {
         "AI Food Scan": ["Preferences", "API key and model", '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M8 12h8"/>'],
         "Backup": ["Your data", "Export and import", '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'],
         "Danger zone": ["Your data", "Delete records", '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>'],
+        "My story": ["About", "Why this app exists", '<path d="M12 21s-7-4.5-7-10a4 4 0 017-2.600A4 4 0 0119 11c0 5.500-7 10-7 10z"/>'],
         "Send feedback": ["Help and support", "Report a problem or complaint", '<path d="M3 5h18v14H3zM3 7l9 7 9-7"/>'],
         "Privacy Policy": ["Help and support", "How your data is handled", '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.500-1-8-4-8-9V6z"/>'],
         "Terms of Use": ["Help and support", "Rules for using the app", '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6"/>']

@@ -106,3 +106,10 @@ html body :is(.work-row, .budget-row):hover { filter: brightness(1.12); }
 html body :is(.li-btn, .ghost-btn, .chip, .chip-btn, .rep-actions button, .dash-tabs button:not(.on)):hover { filter: brightness(1.15); }
 html body .dash-card svg { cursor: crosshair; }
 html body .dash-card .dash-head { min-height: 58px; }
+
+/* Goals: cards side by side on laptops */
+@media (min-width: 1180px) {
+    [data-panel="goals"] [data-el="list"] { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+    [data-panel="goals"] .gl-card { margin-bottom: 0; }
+    [data-panel="goals"] .empty-state { grid-column: 1 / -1; }
+}
