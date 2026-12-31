@@ -1,5 +1,5 @@
 // I-bump ang number na ito (v4, v5, ...) tuwing may binago ka sa files
-const CACHE_NAME = "locked-in-v30";
+const CACHE_NAME = "locked-in-v31";
 
 const FILES_TO_CACHE = [
     "./",
