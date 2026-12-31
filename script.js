@@ -2287,7 +2287,14 @@ function walletName(id) {
 
     const w = walletById(id);
 
-    return w ? w.name : "—";
+    if (w) return w.name;
+
+    try {
+        const g = goals.find(x => "goal:" + x.id === id);
+        if (g) return "🎯 " + g.name;
+    } catch (e) { /* hindi pa na-load ang goals */ }
+
+    return "—";
 
 }
 
@@ -3878,7 +3885,8 @@ function openTransferSheet(existing) {
 
     const t = existing || null;
 
-    const options = wallets.map(w => ({ value: w.id, label: w.name }));
+    const options = wallets.map(w => ({ value: w.id, label: w.name }))
+        .concat(goals.map(g => ({ value: "goal:" + g.id, label: "🎯 " + g.name })));
 
     // Ang fee ng transfer na ito (kasama ang mga lumang fee record)
     const oldFee = t
@@ -3981,7 +3989,14 @@ function openTransferSheet(existing) {
 
             const needed = round2(amount + fee - refund);
 
-            if (!hasEnoughBalance(values.from, needed, t ? t.id : null)) {
+            const fromGoal = goals.find(g => "goal:" + g.id === values.from);
+            if (fromGoal) {
+                const back = t && t.wallet === values.from ? t.amount : 0;
+                if (fee > 0 || amount > round2(goalSaved(fromGoal) + back)) {
+                    showToast(fee > 0 ? "No fee when transferring from a goal" : "That is more than you saved");
+                    return false;
+                }
+            } else if (!hasEnoughBalance(values.from, needed, t ? t.id : null)) {
 
                 return false;
             }
@@ -4025,6 +4040,7 @@ function openTransferSheet(existing) {
             }
 
             saveTransactions();
+            syncGoals();
 
             renderMoney();
 
@@ -4043,6 +4059,7 @@ function openTransferSheet(existing) {
                 );
 
                 saveTransactions();
+            syncGoals();
 
                 renderMoney();
 
@@ -9547,6 +9564,12 @@ function renderGoals() {
                         if (!confirm(`Delete this entry (${money(Math.abs(x.amount))})?`)) return;
 
                         g.log = g.log.filter(y => y.id !== x.id);
+                        if (String(x.id).startsWith("tx-")) {
+                            transactions = transactions.filter(t => "tx-" + t.id !== x.id);
+                            saveTransactions();
+                            renderMoney();
+                            renderRecords();
+                        }
 
                         saveGoals();
 
@@ -9683,6 +9706,12 @@ function openGoalSheet(g) {
 
                 goals = goals.filter(x => x.id !== g.id);
 
+                // Ibabalik sa wallets ang perang galing dito
+                transactions = transactions.filter(t => t.wallet !== "goal:" + g.id && t.toWallet !== "goal:" + g.id);
+                saveTransactions();
+                renderMoney();
+                renderRecords();
+
                 saveGoals();
 
                 renderGoals();
@@ -9704,6 +9733,14 @@ function openGoalMoneySheet(g, sign) {
         submitLabel: sign > 0 ? "Add" : "Withdraw",
         fields: [
             {
+                key: "wallet",
+                label: sign > 0 ? "From wallet" : "To wallet",
+                type: "select",
+                options: wallets.map(w => ({ value: w.id, label: w.name }))
+                    .concat({ value: "none", label: "Don't record in wallet" }),
+                value: wallets.length ? wallets[0].id : "none"
+            },
+            {
                 key: "amount",
                 label: "Amount (₱)",
                 type: "number",
@@ -9719,7 +9756,7 @@ function openGoalMoneySheet(g, sign) {
             }
         ],
         note: sign > 0
-            ? `Goal: ${g.name}. This is your own tracking, so it doesn't move money in your wallets.`
+            ? `Goal: ${g.name}. The money moves out of the wallet and shows in Transactions as a transfer.`
             : `You can withdraw up to ${money(saved)}.`,
         onSubmit(values) {
 
@@ -9745,9 +9782,26 @@ function openGoalMoneySheet(g, sign) {
 
             const before = goalSaved(g);
 
-            g.log.push({ id: goalId(), date, amount: sign * amount });
-
-            saveGoals();
+            if (values.wallet === "none") {
+                g.log.push({ id: goalId(), date, amount: sign * amount });
+                saveGoals();
+            } else {
+                if (sign > 0 && !hasEnoughBalance(values.wallet, amount, null)) return false;
+                transactions.push({
+                    id: genId(),
+                    type: "transfer",
+                    amount,
+                    category: "Transfer",
+                    wallet: sign > 0 ? values.wallet : "goal:" + g.id,
+                    toWallet: sign > 0 ? "goal:" + g.id : values.wallet,
+                    date,
+                    note: sign > 0 ? "Goal savings" : "Goal withdrawal"
+                });
+                saveTransactions();
+                syncGoals();
+                renderMoney();
+                renderRecords();
+            }
 
             renderGoals();
 
@@ -9764,6 +9818,20 @@ function openGoalMoneySheet(g, sign) {
         }
     });
 
+}
+
+// Ang savings record ng goal ay sumusunod sa mga transfer
+function syncGoals() {
+    goals.forEach(g => {
+        const key = "goal:" + g.id;
+        g.log = g.log.filter(x => !String(x.id).startsWith("tx-")).concat(
+            transactions
+                .filter(t => t.type === "transfer" && (t.wallet === key || t.toWallet === key))
+                .map(t => ({ id: "tx-" + t.id, date: t.date, amount: t.toWallet === key ? t.amount : -t.amount }))
+        );
+    });
+    saveGoals();
+    renderGoals();
 }
 
 gEl("addGoal").addEventListener("click", () => openGoalSheet(null));
@@ -11432,7 +11500,7 @@ feedbackSection.appendChild(makeEl("p", "li-note", "Goes to: " + SUPPORT_EMAIL))
 function feedbackBody() {
     let text = fbText.value.trim();
     if (fbInfo.checked) {
-        text += "\n\n---\nApp: LOCKED IN. v2.3\nDate: " + today + "\nBrowser: " + navigator.userAgent;
+        text += "\n\n---\nApp: LOCKED IN. v2.7\nDate: " + today + "\nBrowser: " + navigator.userAgent;
     }
     return text;
 }
@@ -11475,14 +11543,16 @@ const privacySection = makeSection("Privacy Policy");
 legalPage(privacySection, [
     [null, "Last updated: " + LEGAL_UPDATED],
     ["The short version", "LOCKED IN. has no accounts, no ads, no analytics and no tracking. Your records stay on your own phone. The developer cannot see them and does not sell or share them."],
-    ["What the app stores on your device", "Your habits, vitamins, work and attendance records, money records (wallets, transactions, budgets, debts), calories, workouts, water and weight, your name and profile picture, and your settings. All of it is saved in your browser's local storage on your phone or computer. Nothing is uploaded to a server by the app."],
+    ["What the app stores on your device", "Your habits, vitamins, work and attendance records, money records (wallets, transactions, budgets, debts), savings goals and their pictures, calories, workouts, water and weight, your name and profile picture, your wallet logos and card colors, and your settings. All of it is saved in your browser's local storage on your phone or computer. Nothing is uploaded to a server by the app."],
+    ["Hide money and PIN", "If you use Hide money, your PIN and recovery answer are saved only on your device in a scrambled form. This hides amounts on the screen. It is not encryption, so someone with access to your phone, browser data or backup file may still read your records. Keep your phone locked."],
+    ["Offline use", "The app keeps a copy of its own files on your device so it can open without internet. AI Food Scan and fonts need a connection."],
     ["AI Food Scan (optional)", [
         "This works only if you choose to use it. When you scan food, the picture is sent directly from your phone to Google's Gemini service using your own API key. The developer does not receive the picture or the result.",
         "Google's own terms and privacy policy apply to that picture. On Google's free tier, Google may use submitted content to improve its products, so please don't scan pictures that show faces or private information.",
         "Your API key is saved only on your device. It is not included in backups."
     ]],
     ["Fonts and hosting", "When you are online, the app loads its fonts from Google Fonts, so Google may receive your IP address. The app files are hosted on GitHub Pages, which may log normal web traffic such as your IP address."],
-    ["Backups and exports", "When you use Export, a file with your data is created on your phone. It is your responsibility to keep it safe and to be careful where you send it. The Reports CSV file contains your transaction notes as well."],
+    ["Backups and exports", "When you use Export, a file with your data is created on your phone. Your PIN, profile picture, wallet logos, card colors and theme choice are not included. It is your responsibility to keep it safe and to be careful where you send it. The Reports CSV file contains your transaction notes as well."],
     ["Sending feedback", "If you use Send feedback, your email app sends the message from your email address. The developer will see your email address, your message, and the app info if you chose to include it. It is used only to reply and to improve the app."],
     ["Deleting your data", "You can delete records in Settings → Danger zone, or by clearing this site's data in your browser, or by removing the app. Because your data lives only on your device, deleted data cannot be recovered unless you made a backup."],
     ["Children", "This app is not meant for children under 13."],
@@ -11499,6 +11569,8 @@ legalPage(termsSection, [
     ["Not professional advice", "Calories, protein and other numbers are estimates only, and the AI Food Scan can be wrong. The money tools are for personal tracking and are not a bank, a payment service, or financial advice. Workout and body tracking is not medical advice. Please ask a doctor, dietitian or other professional when you need one."],
     ["Your data is your responsibility", "Your records are stored only on your device. If you clear your browser data, reset the app, change or lose your phone, your records can be lost. Please export a backup regularly."],
     ["Fair use", "Please use the app lawfully and don't try to break it, copy it as your own, or use it to harm others."],
+    ["Savings goals and wallets", "Goals, wallets and transfers are records only. The app does not hold or move real money. Wallet and brand names, and any logos you upload, belong to their owners; LOCKED IN. is not connected with or endorsed by them. You are responsible for the pictures you add."],
+    ["PIN", "Remember your PIN and recovery answer. The developer cannot see or reset them."],
     ["Third-party services", "AI Food Scan uses Google Gemini with your own API key. You are responsible for following Google's terms and for any limits or charges on your key."],
     ["No warranty", "The app is provided \"as is\", without promises that it will be error-free or always available. Features may change or stop at any time."],
     ["Limit of liability", "To the extent allowed by law, the developer is not responsible for any loss or damage that comes from using the app, including lost data or wrong estimates."],
@@ -11508,7 +11580,7 @@ legalPage(termsSection, [
 panel.appendChild(makeEl(
     "p",
     "li-note",
-    "LOCKED IN. v2.3— Discipline today. Freedom tomorrow."
+    "LOCKED IN. v2.7— Discipline today. Freedom tomorrow."
 ));
 
 function openSettings() {

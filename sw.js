@@ -1,11 +1,12 @@
 // I-bump ang number na ito (v4, v5, ...) tuwing may binago ka sa files
-const CACHE_NAME = "locked-in-v34";
+const CACHE_NAME = "locked-in-v37";
 
 const FILES_TO_CACHE = [
     "./",
     "./index.html",
     "./style.css",
     "./script.js",
+    "./whatsnew.js",
     "./look.js",
     "./dash.js",
     "./food.js",
