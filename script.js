@@ -2095,14 +2095,47 @@ const vitaminsTracker = createChecklist({
 
 const EXPENSE_CATEGORIES = [
     "Food", "Fare", " gasoline", "Load", "Bills",
-    "Health", "Items", "Leisure", "Debt", "piso Wi-Fi", "house hold", "personal care", "Other"
+    "Health", "Items", "Leisure", "Debt", "piso Wi-Fi", "house hold", "personal care",
+    "Family Support", "Water Bill", "Electricity", "Internet", "Rent", "Groceries", "Snacks & Drinks", "School", "Clothes", "Gadgets", "Motorcycle", "Repairs", "Gifts Given", "Church & Donations", "Celebration", "Pets", "Subscriptions", "Savings & Insurance", "Lent Money", "Other"
 ];
 
 const INCOME_CATEGORIES = [
-    "Salary", "Allowance", "Business", "Gift", "Debt", "Other"
+    "Salary", "Allowance", "Business", "Gift", "Debt",
+    "From Family", "Side Job", "Online Earnings", "Bonus", "13th Month", "Commission", "Sold Items", "Refund", "Paid Back to Me", "Winnings", "Assistance", "Interest", "Other"
 ];
 
 const CATEGORY_ICONS = {
+    "Family Support": "👨‍👩‍👧",
+    "Water Bill": "🚰",
+    "Electricity": "⚡",
+    "Internet": "🌐",
+    "Rent": "🔑",
+    "Groceries": "🥬",
+    "Snacks & Drinks": "🥤",
+    "School": "🎓",
+    "Clothes": "👕",
+    "Gadgets": "💻",
+    "Motorcycle": "🏍️",
+    "Repairs": "🔧",
+    "Gifts Given": "🎀",
+    "Church & Donations": "🙏",
+    "Celebration": "🎉",
+    "Pets": "🐾",
+    "Subscriptions": "📺",
+    "Savings & Insurance": "🏦",
+    "Lent Money": "💸",
+    "From Family": "❤️",
+    "Side Job": "🧰",
+    "Online Earnings": "📲",
+    "Bonus": "⭐",
+    "13th Month": "🎄",
+    "Commission": "📈",
+    "Sold Items": "🏷️",
+    "Refund": "↩️",
+    "Paid Back to Me": "🔁",
+    "Winnings": "🏆",
+    "Assistance": "🤲",
+    "Interest": "🪙",
     "Food": "🍚",
     "Fare": "🚌",
     "gasoline": "⛽",
@@ -7617,7 +7650,12 @@ attendance.categories = (
     Array.isArray(attendance.categories) ? attendance.categories : []
 )
     .filter(c => c && typeof c.id === "string" && typeof c.name === "string")
-    .map(c => ({ id: c.id, name: c.name }));
+    .map(c => ({
+        id: c.id,
+        name: c.name,
+        // Itinatago mula sa buwang ito pataas. Nananatili ang mga nakaraang buwan.
+        hideFrom: /^\d{4}-\d{2}$/.test(c.hideFrom || "") ? c.hideFrom : ""
+    }));
 
 if (
     !attendance.records ||
@@ -7652,6 +7690,13 @@ Object.keys(attendance.records).forEach(catId => {
     });
 
 });
+
+// Mga category na kasali sa buwang iyon (yung may hideFrom ay nawawala mula sa buwang iyon pataas)
+function attCats(monthKey) {
+
+    return attendance.categories.filter(c => !c.hideFrom || monthKey < c.hideFrom);
+
+}
 
 function saveAttendance() {
 
@@ -7700,7 +7745,7 @@ function attTotal(monthKey) {
     let scheduled = 0;
     let attended = 0;
 
-    attendance.categories.forEach(cat => {
+    attCats(monthKey).forEach(cat => {
 
         const s = attStats(cat.id, monthKey);
 
@@ -7868,7 +7913,7 @@ function renderAttendanceCalendar() {
         let scheduled = 0;
         let attended = 0;
 
-        attendance.categories.forEach(cat => {
+        attCats(dateKey.slice(0, 7)).forEach(cat => {
 
             const rec = attendance.records[cat.id];
 
@@ -7924,7 +7969,22 @@ function renderAttendanceCards(monthKey) {
         return;
     }
 
-    attendance.categories.forEach(cat => {
+    const shown = attCats(monthKey);
+
+    if (shown.length === 0) {
+
+        box.innerHTML = `
+            <div class="empty-state">
+                <span>✦</span>
+                <p>No categories this month.</p>
+                <small>Tap ＋ Category to add one.</small>
+            </div>
+        `;
+
+        return;
+    }
+
+    shown.forEach(cat => {
 
         const s = attStats(cat.id, monthKey);
 
@@ -8112,7 +8172,16 @@ function openAttendanceCategorySheet(existing) {
                 ),
                 value: ""
             }
-        ],
+        ].concat(cat ? [{
+            key: "visibility",
+            label: "Show this category",
+            type: "select",
+            options: [
+                { value: "", label: cat.hideFrom ? "Hidden from " + cat.hideFrom + " onward" : "Keep showing" },
+                { value: "hide", label: "Hide from " + attMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" }) + " onward (old months stay)" }
+            ].concat(cat.hideFrom ? [{ value: "show", label: "Show again" }] : []),
+            value: ""
+        }] : []),
         note: "Example: choose Friday to schedule every " +
             "Friday in the month you’re viewing. Checked " +
             "ones won’t change.",
@@ -8153,6 +8222,10 @@ function openAttendanceCategorySheet(existing) {
 
             }
 
+            if (values.visibility === "hide") target.hideFrom = monthKeyOf(attMonth);
+
+            if (values.visibility === "show") target.hideFrom = "";
+
             let added = 0;
 
             if (values.weekday !== "") {
@@ -8176,7 +8249,8 @@ function openAttendanceCategorySheet(existing) {
             ? () => {
 
                 if (!confirm(
-                    `Delete \"${cat.name}\" and all its attendance?`
+                    `Delete \"${cat.name}\" and ALL its attendance, including past months? ` +
+                    "To only stop showing it from now on, press Cancel and use Edit > Show this category > Hide."
                 )) {
                     return false;
                 }
@@ -8305,7 +8379,7 @@ function openAttendanceDay(dateKey) {
 
         body.innerHTML = "";
 
-        attendance.categories.forEach(cat => {
+        attCats(dateKey.slice(0, 7)).forEach(cat => {
 
             const rec = attendance.records[cat.id];
 
@@ -11419,7 +11493,7 @@ resetAllButton.addEventListener("click", () => {
 
 // ---------- Help and support: Send feedback, Privacy Policy, Terms of Use (all work offline except sending) ----------
 const SUPPORT_EMAIL = "lockedin.supports@gmail.com";
-const LEGAL_UPDATED = "January 1, 2027";
+const LEGAL_UPDATED = "January 2, 2027";
 
 function legalPage(section, blocks) {
     blocks.forEach(([heading, text]) => {
@@ -11457,6 +11531,108 @@ storyBtn.addEventListener("click", () => {
     setTimeout(() => openGoalSheet(null), 120);
 });
 storySection.appendChild(storyBtn);
+
+// --- User guide ---
+const guideSection = makeSection("User guide");
+
+const GUIDE = [
+    ["🚀 Getting started", [
+        "LOCKED IN is one place for your habits, vitamins, work, money, food, water, weight and workouts. Open the menu (☰ on a phone, the left panel on a laptop) to move between pages.",
+        "Tap the big + button to add something new to the page you are on. Everything you enter is saved on this device, so the app works without internet.",
+        "Tip: the Home page shows today at a glance, and you can choose the shortcuts on the bottom bar."
+    ]],
+    ["✅ My daily task", [
+        "Add the habits you want to do each day, then tick them off. Your progress ring shows how much of today is done.",
+        "Week, Month and Year show your average. A perfect day means every habit was done (100%), and a streak counts perfect days in a row."
+    ]],
+    ["💊 Daily Vitamins", [
+        "Works like My daily task, but for your vitamins and supplements. Add each one and tick it when you take it."
+    ]],
+    ["💼 Jobs", [
+        "Log each day you worked: the site or job, your pay and your gas cost. Jobs keeps your totals, days worked and average pay per day.",
+        "Your earnings also appear in Reports."
+    ]],
+    ["🧾 Transactions", [
+        "Record every income and expense with a category, a wallet and a date. Transfers move money between your wallets.",
+        "The more honestly you record, the more useful your Balance and Reports become."
+    ]],
+    ["👛 Balance", [
+        "Shows your wallets and your total money. The chart works like a trading chart: each candle is one day, week, month or year of your balance.",
+        "Pinch (or use the mouse wheel) to zoom, drag to move, and tap a candle to read its numbers. Use 1D, 1W, 1M and 1Y to change the view, and ⤢ for full screen."
+    ]],
+    ["🤝 Debt", [
+        "Track money you owe or are owed. Add payments as they happen, and the remaining amount updates for you."
+    ]],
+    ["🎯 Goals", [
+        "Write your dream, set a target amount and an optional date, and add a photo. Tap Add savings whenever you save.",
+        "With a date, the app shows about how much to save per month and per week. Goal savings are tracked separately and don't change your wallets."
+    ]],
+    ["🍽️ Calories, 💧 Water, ⚖️ Weight, 🏋️ Workout", [
+        "Calories: log your meals. AI Food Scan can read a photo of your food. It needs your own free Gemini key, which you add in Settings > AI Food Scan. The key stays on this device only.",
+        "Water: log what you drink against your daily goal. Weight: log your weight and watch the trend. Workout: log exercises with sets, reps and kg."
+    ]],
+    ["🗓️ My Attendance and 📚 All Records", [
+        "My Attendance keeps a day-by-day record of your work days. All Records lets you look back at what you have saved in one place. To stop a category from showing in new months, open its menu and choose Hide. Old months keep their records, and you can choose Show again anytime. Delete removes it from every month."
+    ]],
+    ["📊 Reports", [
+        "Overview compares the last week, month or year with the period before it. Below it, each chart shows one part of your life.",
+        "You can copy or share a summary, or export a CSV file to open in a spreadsheet."
+    ]],
+    ["👁 Hide my money", [
+        "Tap the eye button at the top to hide money on screen. In Settings you can choose which areas to hide and protect them with a PIN. Use it when someone is looking over your shoulder."
+    ]],
+    ["🔢 Why don't two numbers match?", [
+        "Different pages can measure different things. For example, the Average on My daily task counts habits only, while the Overview in Reports counts habits and vitamins together, so it can be lower or higher.",
+        "Also check the period (week, month or year), because each page follows the range you selected."
+    ]],
+    ["💾 Backup and moving to a new phone", [
+        "Your data lives only on this device. It is not uploaded anywhere, so if you clear your browser data or change phones it is gone.",
+        "Open Settings > Backup to export a file, and import it later on any device. Make a backup regularly, and always before clearing data."
+    ]],
+    ["📲 Install and offline", [
+        "In Chrome, use Add to Home screen to install the app. It then opens like a normal app and works offline.",
+        "After an update is published, wait a minute or two and open the app twice to get the new version."
+    ]],
+    ["🌐 Language", [
+        "Open Settings → Language. English, Filipino, Cebuano, Spanish and Indonesian work right away. Other languages download once (internet needed) and are then saved on your device. Only menu words are translated; your own records stay as you typed them."
+    ]],
+    ["🆘 Need help?", [
+        "Open Settings > Send feedback to report a problem or send a complaint. Settings also has the Privacy Policy and Terms of Use."
+    ]]
+];
+
+const guideSearch = makeEl("input", "sheet-input");
+guideSearch.type = "search";
+guideSearch.placeholder = "Search the guide...";
+guideSearch.style.cssText = "width:100%;margin:10px 0 6px;padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:var(--card-light);color:var(--white);font:inherit";
+guideSection.appendChild(guideSearch);
+
+const guideItems = GUIDE.map(([title, lines]) => {
+    const box = document.createElement("details");
+    box.style.cssText = "margin-top:8px;border:1px solid var(--border);border-radius:14px;padding:12px 14px;background:var(--card-light)";
+    const head = document.createElement("summary");
+    head.textContent = title;
+    head.style.cssText = "cursor:pointer;font-weight:700;color:var(--white);font-size:.92rem";
+    box.appendChild(head);
+    lines.forEach(line => {
+        const p = makeEl("p", "li-note", line);
+        p.style.cssText = "line-height:1.6;margin-top:8px";
+        box.appendChild(p);
+    });
+    box.dataset.text = (title + " " + lines.join(" ")).toLowerCase();
+    guideSection.appendChild(box);
+    return box;
+});
+
+guideSearch.addEventListener("input", () => {
+    const words = guideSearch.value.toLowerCase().split(/\s+/).filter(Boolean);
+    guideItems.forEach(box => {
+        const match = words.every(w => box.dataset.text.includes(w));
+        box.style.display = match ? "" : "none";
+        if (words.length && match) box.open = true;
+        if (!words.length) box.open = false;
+    });
+});
 
 // --- Send feedback / complaint ---
 const feedbackSection = makeSection("Send feedback");
@@ -11500,7 +11676,7 @@ feedbackSection.appendChild(makeEl("p", "li-note", "Goes to: " + SUPPORT_EMAIL))
 function feedbackBody() {
     let text = fbText.value.trim();
     if (fbInfo.checked) {
-        text += "\n\n---\nApp: LOCKED IN. v2.8\nDate: " + today + "\nBrowser: " + navigator.userAgent;
+        text += "\n\n---\nApp: LOCKED IN. v2.9\nDate: " + today + "\nBrowser: " + navigator.userAgent;
     }
     return text;
 }
@@ -11543,15 +11719,17 @@ const privacySection = makeSection("Privacy Policy");
 legalPage(privacySection, [
     [null, "Last updated: " + LEGAL_UPDATED],
     ["The short version", "LOCKED IN. has no accounts and no ads. Your records stay on your own phone. The developer cannot see them and does not sell or share them. The app only counts visits and installs anonymously."],
-    ["What the app stores on your device", "Your habits, vitamins, work and attendance records, money records (wallets, transactions, budgets, debts), savings goals and their pictures, calories, workouts, water and weight, your name and profile picture, your wallet logos and card colors, and your settings. All of it is saved in your browser's local storage on your phone or computer. Nothing is uploaded to a server by the app."],
+    ["What the app stores on your device", "Your habits, vitamins, work and attendance records, money records (wallets, transactions, budgets, debts), savings goals and their pictures, attendance categories (including hidden ones), chart choices, your chosen language, calories, workouts, water and weight, your name and profile picture, your wallet logos and card colors, and your settings. All of it is saved in your browser's local storage on your phone or computer. Nothing is uploaded to a server by the app."],
     ["Anonymous usage count", "To know how many people use the app, it uses GoatCounter when you are online. A visit or install is counted, along with general details such as browser, operating system, screen size, referring site and approximate country. It uses no cookies. Your records, amounts, name and pictures are never sent."],
     ["Hide money and PIN", "If you use Hide money, your PIN and recovery answer are saved only on your device in a scrambled form. This hides amounts on the screen. It is not encryption, so someone with access to your phone, browser data or backup file may still read your records. Keep your phone locked."],
-    ["Offline use", "The app keeps a copy of its own files on your device so it can open without internet. AI Food Scan and fonts need a connection."],
+    ["Offline use", "The app keeps a copy of its own files on your device so it can open without internet. AI Food Scan, fonts and downloading a new language need a connection."],
     ["AI Food Scan (optional)", [
         "This works only if you choose to use it. When you scan food, the picture is sent directly from your phone to Google's Gemini service using your own API key. The developer does not receive the picture or the result.",
         "Google's own terms and privacy policy apply to that picture. On Google's free tier, Google may use submitted content to improve its products, so please don't scan pictures that show faces or private information.",
         "Your API key is saved only on your device. It is not included in backups."
     ]],
+    ["Language (optional)", "English, Filipino, Cebuano, Spanish and Indonesian are built into the app. If you choose another language, the app sends only its own interface words (such as menu titles) to Google Translate, and to MyMemory if needed, to translate them. Your records, notes, names and pictures are never sent. This needs internet once; the result is then saved on your device. Those services have their own terms and privacy policies."],
+    ["Chart settings", "The Balance chart remembers your choices (such as view and indicators) on your device only."],
     ["Fonts and hosting", "When you are online, the app loads its fonts from Google Fonts, so Google may receive your IP address. The app files are hosted on GitHub Pages, which may log normal web traffic such as your IP address."],
     ["Backups and exports", "When you use Export, a file with your data is created on your phone. Your PIN, profile picture, wallet logos, card colors and theme choice are not included. It is your responsibility to keep it safe and to be careful where you send it. The Reports CSV file contains your transaction notes as well."],
     ["Sending feedback", "If you use Send feedback, your email app sends the message from your email address. The developer will see your email address, your message, and the app info if you chose to include it. It is used only to reply and to improve the app."],
@@ -11567,12 +11745,12 @@ const termsSection = makeSection("Terms of Use");
 legalPage(termsSection, [
     [null, "Last updated: " + LEGAL_UPDATED],
     ["Using the app", "By using LOCKED IN. you agree to these terms. The app is free and made for personal use."],
-    ["Not professional advice", "Calories, protein and other numbers are estimates only, and the AI Food Scan can be wrong. The money tools are for personal tracking and are not a bank, a payment service, or financial advice. Workout and body tracking is not medical advice. Please ask a doctor, dietitian or other professional when you need one."],
+    ["Not professional advice", "The Balance chart and its indicators only display your own records. They are not market data, a prediction or investment advice. Calories, protein and other numbers are estimates only, and the AI Food Scan can be wrong. The money tools are for personal tracking and are not a bank, a payment service, or financial advice. Workout and body tracking is not medical advice. Please ask a doctor, dietitian or other professional when you need one."],
     ["Your data is your responsibility", "Your records are stored only on your device. If you clear your browser data, reset the app, change or lose your phone, your records can be lost. Please export a backup regularly."],
     ["Fair use", "Please use the app lawfully and don't try to break it, copy it as your own, or use it to harm others."],
     ["Savings goals and wallets", "Goals, wallets and transfers are records only. The app does not hold or move real money. Wallet and brand names, and any logos you upload, belong to their owners; LOCKED IN. is not connected with or endorsed by them. You are responsible for the pictures you add."],
     ["PIN", "Remember your PIN and recovery answer. The developer cannot see or reset them."],
-    ["Third-party services", "AI Food Scan uses Google Gemini with your own API key. You are responsible for following Google's terms and for any limits or charges on your key."],
+    ["Third-party services", "AI Food Scan uses Google Gemini with your own API key. Language downloads use Google Translate and MyMemory. You are responsible for following their terms and for any limits or charges on your key. Translations are automatic and may contain mistakes; the English text is the reference version of these terms."],
     ["No warranty", "The app is provided \"as is\", without promises that it will be error-free or always available. Features may change or stop at any time."],
     ["Limit of liability", "To the extent allowed by law, the developer is not responsible for any loss or damage that comes from using the app, including lost data or wrong estimates."],
     ["Contact", "Questions or complaints? Use Settings → Send feedback, or email " + SUPPORT_EMAIL + "."]
@@ -11581,7 +11759,7 @@ legalPage(termsSection, [
 panel.appendChild(makeEl(
     "p",
     "li-note",
-    "LOCKED IN. v2.8— Discipline today. Freedom tomorrow."
+    "LOCKED IN. v2.9— Discipline today. Freedom tomorrow."
 ));
 
 function openSettings() {
@@ -11778,6 +11956,7 @@ function buildSettingsMenu() {
         "Backup": ["Your data", "Export and import", '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'],
         "Danger zone": ["Your data", "Delete records", '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>'],
         "My story": ["About", "Why this app exists", '<path d="M12 21s-7-4.5-7-10a4 4 0 017-2.600A4 4 0 0119 11c0 5.500-7 10-7 10z"/>'],
+        "User guide": ["Help and support", "How to use every part of the app", '<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M9 8h6M9 12h6"/>'],
         "Send feedback": ["Help and support", "Report a problem or complaint", '<path d="M3 5h18v14H3zM3 7l9 7 9-7"/>'],
         "Privacy Policy": ["Help and support", "How your data is handled", '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.500-1-8-4-8-9V6z"/>'],
         "Terms of Use": ["Help and support", "Rules for using the app", '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6"/>']

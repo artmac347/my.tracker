@@ -189,7 +189,7 @@ window.addEventListener("load", () => {
             const id = panel.dataset.panel;
             if (id === "reports") { reportsPage(panel); return; }
             if (!DATA[id]) return;
-            let card = panel.querySelector(":scope > .dash-card");
+            let card = panel.querySelector(":scope > .dash-card:not(.tv)");
             const fresh = !card;
             if (fresh) {
                 card = document.createElement("section");
@@ -317,7 +317,7 @@ window.addEventListener("load", () => {
                 const color = PALETTE[i % PALETTE.length], share = x.v / d.total * 100;
                 stops.push(`${color} ${acc}% ${acc + share}%`);
                 acc += share;
-                return `<div class="legend-row"><i style="background:${color}"></i><span>${CATEGORY_ICONS[x.c] || "•"} ${x.c}</span><b>${Math.round(share)}%</b></div>`;
+                return `<div class="legend-row"><i style="background:${color}"></i><span>${CATEGORY_ICONS[x.c] || "•"} ${safe(x.c)}</span><b>${Math.round(share)}%</b></div>`;
             }).join("");
             body = `<div class="donut-wrap"><div class="donut" style="background:conic-gradient(${stops.join(",")})"><div class="donut-in"><span>${money(d.total)}</span><small>expenses</small></div></div><div class="legend-list">${rows}</div></div>
                 <p class="work-detail">Income ${money(income)} · Expenses ${money(d.total)} · Natira ${money(income - d.total)}</p>`;
@@ -340,7 +340,7 @@ window.addEventListener("load", () => {
         const ex = spentOn(days), cats = catData(days);
         if (cats.total) {
             const c = cats.list[0];
-            add("💸", `Top spending: ${CATEGORY_ICONS[c.c] || ""} ${c.c} · ${money(c.v)} (${Math.round(c.v / cats.total * 100)}%)`, true);
+            add("💸", `Top spending: ${CATEGORY_ICONS[c.c] || ""} ${safe(c.c)} · ${money(c.v)} (${Math.round(c.v / cats.total * 100)}%)`, true);
             const big = ex.reduce((x, y) => y.amount > x.amount ? y : x);
             add("🧾", `Biggest expense: ${money(big.amount)} · ${String(big.note || big.category || "").trim() || "no note"} · ${longDate(big.date)}`, true);
             const spendDays = new Set(ex.map(t => t.date));
@@ -367,9 +367,12 @@ window.addEventListener("load", () => {
         return items;
     }
 
+    // Huwag patakbuhin bilang HTML ang tinype ng user
+    const safe = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
     function hiHtml() {
         return `<div class="dash-head"><div><h3>Highlights</h3><p class="dash-sub">${RANGE_LABEL[rep.range]}</p></div></div>${rangeTabs()}
-            <div class="hi-list">${highlightItems().map(i => `<div>${i.icon} ${i.text}</div>`).join("")}</div>`;
+            <div class="hi-list">${highlightItems().map(i => `<div>${i.icon} ${safe(i.text)}</div>`).join("")}</div>`;
     }
 
     function exportHtml() {
@@ -396,7 +399,12 @@ window.addEventListener("load", () => {
 
     function csvText() {
         const days = new Set(periodDays(rep.range, 0));
-        const esc = v => `"${String(v === undefined || v === null ? "" : v).replace(/"/g, '""')}"`;
+        // Ang text na nagsisimula sa = + - @ ay ginagawang formula ng Excel
+        const esc = v => {
+            let text = String(v === undefined || v === null ? "" : v);
+            if (typeof v === "string" && /^[=+\-@]/.test(text)) text = "'" + text;
+            return `"${text.replace(/"/g, '""')}"`;
+        };
         const walletName = id => (wallets.find(w => w.id === id) || {}).name || "";
         const rows = transactions.filter(t => days.has(t.date)).sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : 0);
         return "\uFEFF" + [["Date", "Type", "Category", "Wallet", "Amount", "Note"].map(esc).join(",")]

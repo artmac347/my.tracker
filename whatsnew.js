@@ -2,6 +2,19 @@
 window.addEventListener("load", () => {
     // BAGONG UPDATE? Magdagdag ng bagong entry sa ITAAS nito.
     const UPDATES = [
+        { version: "v2.9", date: "January 2, 2027", items: [
+            "Language: choose English, Filipino, Cebuano and more in Settings.",
+            "Quick Add: foods and exercises now open in a clean pop-up list.",
+            "Attendance: hide a category from a month onward without losing old months, and show it again anytime.",
+            "The phone Back button now works properly in pop-ups, menus and the full-screen chart.",
+            "New Balance chart: candles or line, with 1D, 1W, 1M and 1Y views.",
+            "Pinch or scroll to zoom, drag to move, tap or hover to read any candle.",
+            "Indicators: MA, EMA, BOLL, volume and RSI, plus % change for Today, 7, 30, 90, 180 days and 1 year.",
+            "Full-screen chart with the \u2922 button.",
+            "User guide in Settings: how to use every part of the app, with search.",
+            "My story in Settings: why LOCKED IN was built.",
+            "More categories for expenses and income, including Family Support and From Family."
+        ] },
         { version: "v2.8", date: "January 1, 2027", items: [
             "The app now counts visits and installs anonymously. Your records are never sent.",
             "Updated Privacy Policy."
