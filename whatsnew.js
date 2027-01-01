@@ -2,6 +2,10 @@
 window.addEventListener("load", () => {
     // BAGONG UPDATE? Magdagdag ng bagong entry sa ITAAS nito.
     const UPDATES = [
+        { version: "v2.8", date: "January 1, 2027", items: [
+            "The app now counts visits and installs anonymously. Your records are never sent.",
+            "Updated Privacy Policy."
+        ] },
         { version: "v2.7", date: "December 31, 2026", items: [
             "What's new: see every update here and in Settings.",
             "Goals: choose a wallet when you add or withdraw savings.",

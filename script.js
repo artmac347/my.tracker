@@ -11419,7 +11419,7 @@ resetAllButton.addEventListener("click", () => {
 
 // ---------- Help and support: Send feedback, Privacy Policy, Terms of Use (all work offline except sending) ----------
 const SUPPORT_EMAIL = "lockedin.supports@gmail.com";
-const LEGAL_UPDATED = "December 31, 2026";
+const LEGAL_UPDATED = "January 1, 2027";
 
 function legalPage(section, blocks) {
     blocks.forEach(([heading, text]) => {
@@ -11500,7 +11500,7 @@ feedbackSection.appendChild(makeEl("p", "li-note", "Goes to: " + SUPPORT_EMAIL))
 function feedbackBody() {
     let text = fbText.value.trim();
     if (fbInfo.checked) {
-        text += "\n\n---\nApp: LOCKED IN. v2.7\nDate: " + today + "\nBrowser: " + navigator.userAgent;
+        text += "\n\n---\nApp: LOCKED IN. v2.8\nDate: " + today + "\nBrowser: " + navigator.userAgent;
     }
     return text;
 }
@@ -11542,8 +11542,9 @@ const privacySection = makeSection("Privacy Policy");
 
 legalPage(privacySection, [
     [null, "Last updated: " + LEGAL_UPDATED],
-    ["The short version", "LOCKED IN. has no accounts, no ads, no analytics and no tracking. Your records stay on your own phone. The developer cannot see them and does not sell or share them."],
+    ["The short version", "LOCKED IN. has no accounts and no ads. Your records stay on your own phone. The developer cannot see them and does not sell or share them. The app only counts visits and installs anonymously."],
     ["What the app stores on your device", "Your habits, vitamins, work and attendance records, money records (wallets, transactions, budgets, debts), savings goals and their pictures, calories, workouts, water and weight, your name and profile picture, your wallet logos and card colors, and your settings. All of it is saved in your browser's local storage on your phone or computer. Nothing is uploaded to a server by the app."],
+    ["Anonymous usage count", "To know how many people use the app, it uses GoatCounter when you are online. A visit or install is counted, along with general details such as browser, operating system, screen size, referring site and approximate country. It uses no cookies. Your records, amounts, name and pictures are never sent."],
     ["Hide money and PIN", "If you use Hide money, your PIN and recovery answer are saved only on your device in a scrambled form. This hides amounts on the screen. It is not encryption, so someone with access to your phone, browser data or backup file may still read your records. Keep your phone locked."],
     ["Offline use", "The app keeps a copy of its own files on your device so it can open without internet. AI Food Scan and fonts need a connection."],
     ["AI Food Scan (optional)", [
@@ -11580,7 +11581,7 @@ legalPage(termsSection, [
 panel.appendChild(makeEl(
     "p",
     "li-note",
-    "LOCKED IN. v2.7— Discipline today. Freedom tomorrow."
+    "LOCKED IN. v2.8— Discipline today. Freedom tomorrow."
 ));
 
 function openSettings() {
